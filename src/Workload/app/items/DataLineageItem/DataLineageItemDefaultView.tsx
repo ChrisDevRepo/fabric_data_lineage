@@ -843,8 +843,7 @@ function DataLineageGraphInner({
           <MessageBarBody>
             <MessageBarTitle>Demo Mode</MessageBarTitle>
             <Text size={200}>
-              Using sample data ({totalNodes} objects across 8 schemas) — no database connection required.
-              Configure a GraphQL endpoint in Settings to connect to live data.
+              Using sample data — no database connection required. Configure a GraphQL endpoint in Settings to connect to live data.
             </Text>
           </MessageBarBody>
         </MessageBar>
