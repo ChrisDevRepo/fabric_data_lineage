@@ -12,6 +12,7 @@
  */
 
 import { ObjectType, TraceConfig, ExternalRefType } from './types';
+import type { AnalysisConfig } from './graphAnalysis';
 
 /**
  * Available shape icons for data model types
@@ -86,6 +87,9 @@ export interface UserPreferences {
   // Trace defaults (right-click on node triggers trace with these levels)
   defaultUpstreamLevels: number;
   defaultDownstreamLevels: number;
+
+  // Analysis thresholds
+  analysisConfig?: AnalysisConfig;
 }
 
 /**

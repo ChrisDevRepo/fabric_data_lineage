@@ -14,6 +14,7 @@
 import { toPng, toJpeg } from 'html-to-image';
 import { ReactFlowInstance } from 'reactflow';
 import { getThemeColors } from './useReactFlowTheme';
+import { downloadDrawio } from './drawioExporter';
 import type { ExportSettings } from './ExportDialog';
 
 // Re-export for convenience
@@ -26,6 +27,8 @@ export interface ExportOptions {
   settings: ExportSettings;
   /** Title for the filename */
   title?: string;
+  /** Schema names for Draw.io legend */
+  schemas?: string[];
 }
 
 /**
@@ -106,6 +109,13 @@ export async function exportGraphToImage(options: ExportOptions): Promise<void> 
   const nodes = reactFlowInstance.getNodes();
   if (nodes.length === 0) {
     console.warn('No nodes to export');
+    return;
+  }
+
+  // Draw.io export uses node/edge data directly (no DOM capture)
+  if (format === 'drawio') {
+    const edges = reactFlowInstance.getEdges();
+    downloadDrawio(nodes, edges, options.schemas || [], title);
     return;
   }
 

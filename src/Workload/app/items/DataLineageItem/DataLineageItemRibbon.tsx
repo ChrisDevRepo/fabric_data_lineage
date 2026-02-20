@@ -21,11 +21,19 @@ import {
   QuestionCircle24Regular,
   SearchSquare24Regular,
   Database16Regular,
+  DataUsage24Regular,
 } from '@fluentui/react-icons';
 import {
   Dropdown,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
   Option,
   Spinner,
+  Tooltip,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
@@ -39,6 +47,7 @@ import {
 import { ExportDialog } from './ExportDialog';
 import type { ExportSettings } from './exportUtils';
 import { VwSource } from './LineageService';
+import type { AnalysisType } from './graphAnalysis';
 
 const useStyles = makeStyles({
   databaseDropdownContainer: {
@@ -93,6 +102,8 @@ interface DataLineageItemRibbonProps {
   isLoadingSources?: boolean;
   // Offline mode (demo mode or no GraphQL endpoint)
   isOfflineMode?: boolean;
+  // Analysis callback
+  onAnalysis?: (type: AnalysisType) => void;
 }
 
 export function DataLineageItemRibbon({
@@ -111,6 +122,7 @@ export function DataLineageItemRibbon({
   onDatabaseChange,
   isLoadingSources = false,
   isOfflineMode = false,
+  onAnalysis,
 }: DataLineageItemRibbonProps) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -224,10 +236,32 @@ export function DataLineageItemRibbon({
       {/* Database dropdown positioned in the ribbon header area */}
       <div className="data-lineage-ribbon-database">
         {renderDatabaseDropdown()}
-        {/* Export dialog - only shown in graph view */}
-        {isGraphView && onExportImage && (
+        {/* Graph view extra actions: Analyze + Export */}
+        {isGraphView && (
           <div className={styles.extraActionsContainer}>
-            <ExportDialog onExport={onExportImage} />
+            {onAnalysis && (
+              <Menu>
+                <MenuTrigger disableButtonEnhancement>
+                  <Tooltip content="Structural graph analysis" relationship="label">
+                    <MenuButton appearance="subtle" icon={<DataUsage24Regular />} size="small">
+                      Analyze
+                    </MenuButton>
+                  </Tooltip>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    <MenuItem onClick={() => onAnalysis('islands')}>Islands</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('hubs')}>Hubs</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('orphans')}>Orphans</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('longest-path')}>Longest Path</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('cycles')}>Cycles</MenuItem>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            )}
+            {onExportImage && (
+              <ExportDialog onExport={onExportImage} />
+            )}
           </div>
         )}
       </div>

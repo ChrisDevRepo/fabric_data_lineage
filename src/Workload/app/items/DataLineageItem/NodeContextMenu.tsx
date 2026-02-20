@@ -9,12 +9,15 @@ import {
   MenuList,
   MenuItem,
   MenuDivider,
+  Text,
 } from '@fluentui/react-components';
 import {
   BranchFork24Regular,
   Code24Regular,
   Info24Regular,
+  Copy24Regular,
 } from '@fluentui/react-icons';
+import Graph from 'graphology';
 
 export interface NodeContextMenuProps {
   x: number;
@@ -28,6 +31,7 @@ export interface NodeContextMenuProps {
   isTraceModeActive?: boolean;
   hasSql?: boolean;
   onClose: () => void;
+  lineageGraph?: Graph;
 }
 
 export function NodeContextMenu({
@@ -42,6 +46,7 @@ export function NodeContextMenu({
   isTraceModeActive,
   hasSql,
   onClose,
+  lineageGraph,
 }: NodeContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -110,10 +115,17 @@ export function NodeContextMenu({
       }}
     >
       <MenuList>
-        {/* Header showing node name */}
+        {/* Header showing node name and degree counts */}
         <div className="node-context-menu__header">
           <span className="node-context-menu__schema">{schemaName}</span>
           <span className="node-context-menu__name">{nodeName}</span>
+          {lineageGraph && lineageGraph.hasNode(nodeId) && (
+            <span className="node-context-menu__degrees">
+              <Text size={200}>
+                ↑ {lineageGraph.inDegree(nodeId)}  ↓ {lineageGraph.outDegree(nodeId)}
+              </Text>
+            </span>
+          )}
         </div>
 
         <MenuDivider />
@@ -156,6 +168,19 @@ export function NodeContextMenu({
             View details
           </MenuItem>
         )}
+
+        <MenuDivider />
+
+        {/* Copy qualified name */}
+        <MenuItem
+          icon={<Copy24Regular />}
+          onClick={() => {
+            navigator.clipboard.writeText(`[${schemaName}].[${nodeName}]`);
+            onClose();
+          }}
+        >
+          Copy qualified name
+        </MenuItem>
       </MenuList>
     </div>
   );

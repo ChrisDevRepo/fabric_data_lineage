@@ -79,6 +79,7 @@ import {
   AVAILABLE_EDGE_TYPES,
   mergeWithDefaults,
 } from './DataLineageItemDefinition';
+import { DEFAULT_ANALYSIS_CONFIG } from './graphAnalysis';
 
 /**
  * Icon component map for rendering shape icons
@@ -924,6 +925,81 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
                     const value = parseInt(e.target.value, 10);
                     if (!isNaN(value) && value >= 1 && value <= 99) {
                       updatePreferences({ defaultDownstreamLevels: value });
+                    }
+                  }}
+                  style={{ width: '70px' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Analysis Thresholds */}
+          <div className={styles.preferenceRow}>
+            <div className={styles.preferenceLabel}>
+              <Text weight="semibold">Analysis Thresholds</Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                Configure sensitivity for graph analysis features
+              </Text>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalS }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS }}>
+                <Text size={200} style={{ minWidth: '120px' }}>Hub min. degree</Text>
+                <Input
+                  type="number"
+                  value={String(definition.preferences?.analysisConfig?.hubMinDegree ?? 8)}
+                  min={1}
+                  max={50}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value, 10);
+                    if (!isNaN(value) && value >= 1 && value <= 50) {
+                      updatePreferences({
+                        analysisConfig: {
+                          ...(definition.preferences?.analysisConfig ?? DEFAULT_ANALYSIS_CONFIG),
+                          hubMinDegree: value,
+                        },
+                      });
+                    }
+                  }}
+                  style={{ width: '70px' }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS }}>
+                <Text size={200} style={{ minWidth: '120px' }}>Island max. size</Text>
+                <Input
+                  type="number"
+                  value={String(definition.preferences?.analysisConfig?.islandMaxSize ?? 2)}
+                  min={2}
+                  max={20}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value, 10);
+                    if (!isNaN(value) && value >= 2 && value <= 20) {
+                      updatePreferences({
+                        analysisConfig: {
+                          ...(definition.preferences?.analysisConfig ?? DEFAULT_ANALYSIS_CONFIG),
+                          islandMaxSize: value,
+                        },
+                      });
+                    }
+                  }}
+                  style={{ width: '70px' }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalS }}>
+                <Text size={200} style={{ minWidth: '120px' }}>Chain min. nodes</Text>
+                <Input
+                  type="number"
+                  value={String(definition.preferences?.analysisConfig?.longestPathMinNodes ?? 5)}
+                  min={2}
+                  max={50}
+                  onChange={(e) => {
+                    const value = parseInt(e.target.value, 10);
+                    if (!isNaN(value) && value >= 2 && value <= 50) {
+                      updatePreferences({
+                        analysisConfig: {
+                          ...(definition.preferences?.analysisConfig ?? DEFAULT_ANALYSIS_CONFIG),
+                          longestPathMinNodes: value,
+                        },
+                      });
                     }
                   }}
                   style={{ width: '70px' }}

@@ -22,9 +22,11 @@
   padding-left: calc(var(--spacingHorizontalM) + 8px); // Extra space for left bar
   min-width: 140px;  // Fallback if nodeWidth not provided
   max-width: 180px;  // Fallback if nodeWidth not provided
+  height: 52px;      // Fixed height for all node types (consistent with Dagre nodeHeight=60)
+  box-sizing: border-box;
   font-size: var(--fontSizeBase200);
   box-shadow: var(--shadow4);
-  transition: box-shadow 0.15s ease, opacity 0.15s ease;
+  transition: box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
   overflow: hidden; // Clip left bar to rounded corners
   cursor: grab !important; // Override ReactFlow's pointer cursor to avoid flickering
 
@@ -42,25 +44,38 @@
 
   // State modifiers - override inline styles where needed
   &--selected {
-    box-shadow: var(--shadow8), 0 0 0 2px var(--colorBrandStroke1) !important;
+    box-shadow: var(--shadow8), 0 0 0 2px var(--colorBrandStroke1), 0 0 8px var(--colorBrandStroke1) !important;
+    transform: scale(1.05);
+    z-index: 1000 !important;
   }
 
   &--highlighted {
-    box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteYellowBorder1) !important;
+    box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteYellowBorder1), 0 0 8px var(--colorPaletteYellowBorder1) !important;
+    transform: scale(1.05);
+    z-index: 1000 !important;
   }
 
   // Trace mode styles
   &--traced {
-    box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteBlueBorder1) !important;
+    box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteBlueBorder1), 0 0 8px var(--colorPaletteBlueBorder1) !important;
+    transform: scale(1.05);
+    z-index: 1000 !important;
   }
 
   &--trace-start {
-    box-shadow: var(--shadow8), 0 0 0 3px var(--colorPaletteGreenBorder1) !important;
+    box-shadow: var(--shadow8), 0 0 0 3px var(--colorPaletteGreenBorder1), 0 0 10px var(--colorPaletteGreenBorder1) !important;
+    transform: scale(1.05);
+    z-index: 1000 !important;
   }
 
   &--dimmed {
     opacity: 0.3;
     filter: grayscale(50%);
+
+    &:hover {
+      opacity: 0.8;
+      filter: none;
+    }
   }
 
   &__name {
@@ -113,6 +128,13 @@
     flex-shrink: 0;
   }
 
+  &__degree {
+    font-size: 9px;
+    color: var(--colorNeutralForeground4);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
   // External indicator badge (top-right corner, gray)
   // Shows for external objects (files, other DBs, links)
   &__external-badge {
@@ -140,8 +162,10 @@
   // - Transparent fill (no background)
   // - No left accent bar
   // - Dashed border is handled inline
+  // - Same fixed height as local nodes
   &--external {
     background-color: transparent !important;
+    height: 52px; // Match local node height
 
     // Hide the left accent bar for external nodes
     &::before {
@@ -201,6 +225,14 @@
     margin-bottom: var(--spacingVerticalM);
     flex-wrap: wrap;
     flex-shrink: 0; // Don't shrink toolbar
+  }
+
+  // Flex row wrapper for graph + analysis sidebar
+  &__graph-wrapper {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    min-height: 300px;
   }
 
   &__graph-container {
@@ -305,10 +337,10 @@
   background: var(--colorNeutralBackground2) !important;
 }
 
-// Edge styling - very thin lines for cleaner graph appearance
+// Edge styling
 .react-flow__edge-path {
   stroke: var(--colorNeutralForeground4);
-  stroke-width: 0.25px;
+  stroke-width: 0.7px;
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
@@ -325,7 +357,7 @@
 // Dimmed edge styling (for non-traced edges when trace is active)
 .react-flow__edge.dimmed .react-flow__edge-path {
   stroke: var(--colorNeutralStroke2);
-  stroke-width: 0.25px;
+  stroke-width: 0.4px;
   opacity: 0.3;
 }
 
@@ -713,6 +745,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &__degrees {
+    margin-top: var(--spacingVerticalXXS);
+    color: var(--colorNeutralForeground3);
   }
 }
 

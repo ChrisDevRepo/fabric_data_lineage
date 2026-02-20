@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here.
 
+## [1.3.4] - 2026-02-20
+
+### Added
+- **Graph Analysis Panel** - Structural analysis with 5 types: Islands, Hubs, Orphans, Longest Path, Cycles
+- **Analysis Sidebar** - Interactive results panel with group highlighting and navigation
+- **Analyze dropdown** in ribbon for quick access to all analysis types
+- **Analysis thresholds** in Settings (hub min. degree, island max. size, chain min. nodes)
+- **Copy Qualified Name** - Right-click context menu copies `[schema].[name]` to clipboard
+- **Node Degree Counts** - In/out degree shown in context menu header (↑/↓)
+- **Co-Writer Filter** - Toggle in trace controls to hide sibling procedures writing to the same target
+- **Draw.io Export** - Export lineage graph to `.drawio` format with schema colors and legend
+- New dependency: `graphology-components` for connected/strongly-connected component analysis
+
 ## [1.3.3] - 2026-01-11
 
 ### Fixed

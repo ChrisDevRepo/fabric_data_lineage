@@ -306,6 +306,11 @@ function LineageNodeComponent({ data }: NodeProps<LineageNodeData>) {
         </span>
         <span className="data-lineage-node__type">
           {getTypeAbbrev(data.object_type, data.externalRefType)}
+          {!isExternal && (data.inputs?.length || data.outputs?.length) ? (
+            <span className="data-lineage-node__degree">
+              {' '}↓{data.inputs?.length || 0} ↑{data.outputs?.length || 0}
+            </span>
+          ) : null}
         </span>
       </div>
     </div>

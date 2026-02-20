@@ -8,6 +8,7 @@ import React, { useState, useCallback } from 'react';
 import {
   Button,
   Input,
+  Switch,
   Text,
   ToggleButton,
   Tooltip,
@@ -30,6 +31,8 @@ interface TraceControlsProps {
   onClose: () => void;
   initialUpstream?: number;
   initialDownstream?: number;
+  hideCoWriters?: boolean;
+  onHideCoWritersChange?: (value: boolean) => void;
 }
 
 export function TraceControls({
@@ -38,6 +41,8 @@ export function TraceControls({
   onClose,
   initialUpstream = 3,
   initialDownstream = 3,
+  hideCoWriters = false,
+  onHideCoWritersChange,
 }: TraceControlsProps) {
   const [upstream, setUpstream] = useState(initialUpstream);
   const [downstream, setDownstream] = useState(initialDownstream);
@@ -137,6 +142,19 @@ export function TraceControls({
               </div>
             </Tooltip>
           </div>
+
+          {/* Co-writer filter toggle */}
+          {onHideCoWritersChange && (
+            <div className="trace-controls__field">
+              <Tooltip content="Hide sibling procedures that write to the same target" relationship="label">
+                <Switch
+                  checked={hideCoWriters}
+                  onChange={(_, data) => onHideCoWritersChange(data.checked)}
+                  label="Hide co-writers"
+                />
+              </Tooltip>
+            </div>
+          )}
         </div>
       </MessageBarBody>
 
@@ -194,6 +212,51 @@ export function TraceActiveBanner({
           icon={<Dismiss24Regular />}
           onClick={onExit}
           aria-label="Exit trace mode"
+        />
+      } />
+    </MessageBar>
+  );
+}
+
+/**
+ * Analysis Active Banner - shown when analysis results filter the graph
+ */
+interface AnalysisActiveBannerProps {
+  analysisType: string;
+  groupLabel: string | null;
+  filteredCount: number;
+  totalCount: number;
+  onExit: () => void;
+}
+
+export function AnalysisActiveBanner({
+  analysisType,
+  groupLabel,
+  filteredCount,
+  totalCount,
+  onExit,
+}: AnalysisActiveBannerProps) {
+  return (
+    <MessageBar
+      intent="warning"
+      className="analysis-active-banner"
+    >
+      <MessageBarBody>
+        <MessageBarTitle>{analysisType}</MessageBarTitle>
+        <Text size={200}>
+          {groupLabel ? (
+            <>Showing <strong>{filteredCount}</strong> of {totalCount} objects — {groupLabel}</>
+          ) : (
+            <>Showing all <strong>{filteredCount}</strong> matching objects of {totalCount} total</>
+          )}
+        </Text>
+      </MessageBarBody>
+      <MessageBarActions containerAction={
+        <Button
+          appearance="transparent"
+          icon={<Dismiss24Regular />}
+          onClick={onExit}
+          aria-label="Exit analysis mode"
         />
       } />
     </MessageBar>

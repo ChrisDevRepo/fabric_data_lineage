@@ -48,6 +48,7 @@ import { FilterCacheService } from './FilterCacheService';
 import { DataNode, ObjectType, ExternalRefType } from './types';
 import { fetchDemoData, DEMO_SOURCE } from './demoDataService';
 import type { ExportSettings } from './exportUtils';
+import type { AnalysisType } from './graphAnalysis';
 
 import './DataLineageItem.scss';
 
@@ -691,6 +692,13 @@ export function DataLineageItemEditor(props: PageProps) {
     }
   }, [graphControls]);
 
+  // Analysis handler (delegates to graph controls)
+  const handleAnalysis = useCallback((type: AnalysisType) => {
+    if (graphControls) {
+      graphControls.startAnalysis(type);
+    }
+  }, [graphControls]);
+
   // Expand handler - opens full page view using Fabric's page.open API
   // Passes current state via sessionStorage so expanded view shows same data without reload
   const handleExpand = useCallback(async () => {
@@ -945,6 +953,7 @@ export function DataLineageItemEditor(props: PageProps) {
             onDatabaseChange={handleDatabaseChange}
             isLoadingSources={isLoadingSources}
             isOfflineMode={currentDefinition.useSampleData || !currentDefinition.graphqlEndpoint}
+            onAnalysis={handleAnalysis}
           />
         )}
         views={views}
