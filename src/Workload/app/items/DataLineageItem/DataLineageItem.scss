@@ -1192,3 +1192,55 @@
   padding-right: var(--spacingHorizontalL);
   z-index: 10;
 }
+
+// Node Info Bar - footer showing node details
+.node-info-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalM);
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalM);
+  background: var(--colorNeutralBackground1);
+  border-top: 1px solid var(--colorNeutralStroke2);
+  z-index: 50;
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 300px;
+    font-family: var(--fontFamilyMonospace);
+  }
+
+  &__type {
+    color: var(--colorNeutralForeground3);
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+  }
+
+  &__separator {
+    width: 1px;
+    height: 16px;
+    background: var(--colorNeutralStroke2);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalXXS);
+    max-height: 300px;
+    overflow-y: auto;
+    min-width: 200px;
+  }
+}
+
+// Path Finder Bar
+.path-finder-bar {
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalM);
+  background: var(--colorNeutralBackground1);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}

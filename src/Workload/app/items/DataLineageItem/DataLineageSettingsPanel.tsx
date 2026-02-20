@@ -879,6 +879,76 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
 
           <div className={styles.preferenceRow}>
             <div className={styles.preferenceLabel}>
+              <Text weight="semibold">Trace Edge Animation</Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                Animate edges in trace mode
+              </Text>
+            </div>
+            <Switch
+              checked={definition.preferences?.edgeAnimationTrace ?? true}
+              onChange={(_, data) => updatePreferences({ edgeAnimationTrace: data.checked })}
+            />
+          </div>
+
+          <div className={styles.preferenceRow}>
+            <div className={styles.preferenceLabel}>
+              <Text weight="semibold">Click Edge Animation</Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                Animate edges when clicking a node
+              </Text>
+            </div>
+            <Switch
+              checked={definition.preferences?.edgeAnimationHighlight ?? false}
+              onChange={(_, data) => updatePreferences({ edgeAnimationHighlight: data.checked })}
+            />
+          </div>
+
+          <div className={styles.preferenceRow}>
+            <div className={styles.preferenceLabel}>
+              <Text weight="semibold">Rank Separation</Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                Space between layers (20–300px)
+              </Text>
+            </div>
+            <Input
+              type="number"
+              value={String(definition.preferences?.rankSeparation ?? 180)}
+              min={20}
+              max={300}
+              onChange={(e) => {
+                const value = parseInt(e.target.value, 10);
+                if (!isNaN(value) && value >= 20 && value <= 300) {
+                  updatePreferences({ rankSeparation: value });
+                }
+              }}
+              style={{ width: '80px' }}
+            />
+          </div>
+
+          <div className={styles.preferenceRow}>
+            <div className={styles.preferenceLabel}>
+              <Text weight="semibold">Node Separation</Text>
+              <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
+                Space between nodes in same layer (10–200px)
+              </Text>
+            </div>
+            <Input
+              type="number"
+              value={String(definition.preferences?.nodeSeparation ?? 80)}
+              min={10}
+              max={200}
+              onChange={(e) => {
+                const value = parseInt(e.target.value, 10);
+                if (!isNaN(value) && value >= 10 && value <= 200) {
+                  updatePreferences({ nodeSeparation: value });
+                }
+              }}
+              style={{ width: '80px' }}
+            />
+          </div>
+
+          <div className={styles.preferenceRow}>
+            <div className={styles.preferenceLabel}>
               <Text weight="semibold">{t('Settings_RememberFilters')}</Text>
               <Text size={200} style={{ color: tokens.colorNeutralForeground2 }}>
                 {t('Settings_RememberFiltersDesc')}

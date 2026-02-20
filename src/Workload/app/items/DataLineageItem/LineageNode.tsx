@@ -6,7 +6,7 @@
  */
 
 import React, { memo, useMemo } from 'react';
-import { Handle, Position, NodeProps } from 'reactflow';
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
 import { Tooltip } from '@fluentui/react-components';
 import {
   Link16Regular,
@@ -37,7 +37,7 @@ const ICON_COMPONENTS_16: Record<DataModelIcon, React.ComponentType> = {
   Star: Star16Filled,
 };
 
-interface LineageNodeData extends DataNode {
+type LineageNodeData = DataNode & {
   isSelected?: boolean;
   isHighlighted?: boolean;
   isTraced?: boolean;
@@ -53,7 +53,10 @@ interface LineageNodeData extends DataNode {
   isExternal?: boolean;  // Whether this is an external object
   externalRefType?: ExternalRefType;  // FILE, OTHER_DB, or LINK
   refName?: string;  // Full path/URL for external objects
-}
+};
+
+/** Node type for ReactFlow v12 (generic extends Node, not just data) */
+export type LineageNodeType = Node<LineageNodeData, 'lineageNode'>;
 
 /**
  * Get shape-specific border radius based on object type
@@ -220,7 +223,7 @@ function NodeTooltipContent({ data }: { data: LineageNodeData }) {
   );
 }
 
-function LineageNodeComponent({ data }: NodeProps<LineageNodeData>) {
+function LineageNodeComponent({ data }: NodeProps<LineageNodeType>) {
   const isExternal = data.isExternal ?? false;
 
   // Build CSS classes for state-based styling

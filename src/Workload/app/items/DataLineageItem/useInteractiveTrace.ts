@@ -30,6 +30,13 @@ export interface UseInteractiveTraceResult {
   exitTraceMode: () => void;
   setHideCoWriters: (value: boolean) => void;
 
+  // Path finding
+  isPathFindingMode: boolean;
+  pathSourceNode: { id: string; name: string } | null;
+  startPathFinding: (nodeId: string, nodeName: string) => void;
+  applyPath: (targetNodeId: string) => boolean;
+  cancelPathFinding: () => void;
+
   // For UI display
   traceStartNode: { id: string; name: string } | null;
 }
@@ -173,6 +180,10 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
   const [traceStartNode, setTraceStartNode] = useState<{ id: string; name: string } | null>(null);
   const [hideCoWriters, setHideCoWriters] = useState(false);
 
+  // Path finding state
+  const [isPathFindingMode, setIsPathFindingMode] = useState(false);
+  const [pathSourceNode, setPathSourceNode] = useState<{ id: string; name: string } | null>(null);
+
   // Calculate traced nodes based on config using graphology-traversal
   const tracedNodeIds = useMemo(() => {
     if (!traceConfig?.startNodeId || !lineageGraph.hasNode(traceConfig.startNodeId)) {
@@ -273,6 +284,51 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
     setTraceConfig(null);
     setTraceStartNode(null);
     setIsTraceFilterApplied(false);
+    setIsPathFindingMode(false);
+    setPathSourceNode(null);
+  }, []);
+
+  // Start path finding mode from a node
+  const startPathFinding = useCallback((nodeId: string, nodeName: string) => {
+    // Exit any existing trace
+    setIsTraceModeActive(false);
+    setTraceConfig(null);
+    setTraceStartNode(null);
+    setIsTraceFilterApplied(false);
+
+    // Enter path finding mode
+    setIsPathFindingMode(true);
+    setPathSourceNode({ id: nodeId, name: nodeName });
+  }, []);
+
+  // Apply path finding — uses existing findAllPathsBetweenNodes via traceConfig.endNodeId
+  const applyPath = useCallback((targetNodeId: string): boolean => {
+    if (!pathSourceNode) return false;
+    if (!lineageGraph.hasNode(pathSourceNode.id) || !lineageGraph.hasNode(targetNodeId)) return false;
+
+    // Check if a path exists by running the path finder
+    const pathNodes = findAllPathsBetweenNodes(pathSourceNode.id, targetNodeId, lineageGraph);
+    if (pathNodes.size === 0) return false;
+
+    // Use trace infrastructure to display the path
+    setTraceStartNode(pathSourceNode);
+    setTraceConfig({
+      startNodeId: pathSourceNode.id,
+      endNodeId: targetNodeId,
+      upstreamLevels: 99,
+      downstreamLevels: 99,
+    });
+    setIsTraceModeActive(true);
+    setIsTraceFilterApplied(true);
+    setIsPathFindingMode(false);
+
+    return true;
+  }, [pathSourceNode, lineageGraph]);
+
+  // Cancel path finding mode
+  const cancelPathFinding = useCallback(() => {
+    setIsPathFindingMode(false);
+    setPathSourceNode(null);
   }, []);
 
   return {
@@ -288,6 +344,11 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
     resetTrace,
     exitTraceMode,
     setHideCoWriters,
+    isPathFindingMode,
+    pathSourceNode,
+    startPathFinding,
+    applyPath,
+    cancelPathFinding,
     traceStartNode,
   };
 }

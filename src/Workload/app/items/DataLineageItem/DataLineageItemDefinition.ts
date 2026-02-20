@@ -79,6 +79,14 @@ export interface UserPreferences {
   showControls: boolean;        // Zoom +/- buttons
   edgeType: EdgeType;           // Line routing style
 
+  // Edge animation
+  edgeAnimationTrace: boolean;      // Animate edges during trace mode
+  edgeAnimationHighlight: boolean;  // Animate edges on node click highlight
+
+  // Layout spacing (Dagre)
+  rankSeparation: number;           // Space between layers (20-300)
+  nodeSeparation: number;           // Space between nodes in same layer (10-200)
+
   // Behavior
   hideIsolated: boolean;
   rememberFilters: boolean;
@@ -184,6 +192,14 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showMinimap: true,
   showControls: true,
   edgeType: 'bezier',  // Current default - curved lines
+
+  // Edge animation
+  edgeAnimationTrace: true,        // Match current behavior (traced edges animate)
+  edgeAnimationHighlight: false,   // Off by default (highlight edges don't animate)
+
+  // Layout spacing
+  rankSeparation: 180,             // Match current Dagre config
+  nodeSeparation: 80,              // Match current Dagre config
 
   // Behavior
   hideIsolated: false,

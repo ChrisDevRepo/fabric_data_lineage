@@ -5,10 +5,10 @@
  * Pure string-based XML generation - no external XML library needed.
  *
  * Ported from vscode_data_lineage v0.8.0 (drawioExporter.ts).
- * Adapted for Fabric's ReactFlow v11 nodes and DataNode types.
+ * Adapted for Fabric's @xyflow/react v12 nodes and DataNode types.
  */
 
-import { Node as FlowNode, Edge as FlowEdge } from 'reactflow';
+import { type Node as FlowNode, type Edge as FlowEdge } from '@xyflow/react';
 import { getSchemaColor } from './LineageLegend';
 
 // ─── Constants ───────────────────────────────────────────────────────────────

@@ -12,7 +12,7 @@
  */
 
 import { toPng, toJpeg } from 'html-to-image';
-import { ReactFlowInstance } from 'reactflow';
+import { type ReactFlowInstance } from '@xyflow/react';
 import { getThemeColors } from './useReactFlowTheme';
 import { downloadDrawio } from './drawioExporter';
 import type { ExportSettings } from './ExportDialog';

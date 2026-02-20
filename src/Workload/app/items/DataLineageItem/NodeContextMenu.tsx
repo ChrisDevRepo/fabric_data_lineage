@@ -16,6 +16,7 @@ import {
   Code24Regular,
   Info24Regular,
   Copy24Regular,
+  ArrowRouting24Regular,
 } from '@fluentui/react-icons';
 import Graph from 'graphology';
 
@@ -26,6 +27,7 @@ export interface NodeContextMenuProps {
   nodeName: string;
   schemaName: string;
   onStartTrace: () => void;
+  onStartPathFinding?: () => void;
   onShowDetails?: () => void;
   onShowSql?: () => void;
   isTraceModeActive?: boolean;
@@ -41,6 +43,7 @@ export function NodeContextMenu({
   nodeName,
   schemaName,
   onStartTrace,
+  onStartPathFinding,
   onShowDetails,
   onShowSql,
   isTraceModeActive,
@@ -140,6 +143,19 @@ export function NodeContextMenu({
             }}
           >
             Trace lineage from here
+          </MenuItem>
+        )}
+
+        {/* Find Path - only available when not in trace mode */}
+        {!isTraceModeActive && onStartPathFinding && (
+          <MenuItem
+            icon={<ArrowRouting24Regular />}
+            onClick={() => {
+              onStartPathFinding();
+              onClose();
+            }}
+          >
+            Find path to...
           </MenuItem>
         )}
 

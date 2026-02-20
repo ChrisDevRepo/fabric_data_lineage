@@ -17,9 +17,10 @@
  */
 
 import React, { useMemo, useCallback, useState, useEffect, useRef } from 'react';
-import ReactFlow, {
-  Node,
-  Edge,
+import {
+  ReactFlow,
+  type Node,
+  type Edge,
   Controls,
   MiniMap,
   useNodesState,
@@ -27,9 +28,9 @@ import ReactFlow, {
   useReactFlow,
   ReactFlowProvider,
   MarkerType,
-} from 'reactflow';
+} from '@xyflow/react';
 import dagre from 'dagre';
-import 'reactflow/dist/style.css';
+import '@xyflow/react/dist/style.css';
 
 // Suppress ResizeObserver loop error - this is a known benign issue with ReactFlow
 // See: https://github.com/xyflow/xyflow/issues/3076
@@ -73,6 +74,8 @@ import {
   classifyObject,
 } from './DataLineageItemDefinition';
 import { getThemeColors, ThemeModeOverride } from './useReactFlowTheme';
+import { NodeInfoBar } from './NodeInfoBar';
+import { PathFinderBar } from './PathFinderBar';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import './DataLineageItem.scss';
 
@@ -88,10 +91,10 @@ interface ContextMenuState {
   hasSql: boolean;
 }
 
-// Custom node types
+// Custom node types - typed for @xyflow/react v12
 const nodeTypes = {
   lineageNode: LineageNode,
-};
+} as const;
 
 export interface DataLineageItemDefaultViewProps {
   /** Lineage data from GraphQL */
@@ -115,6 +118,10 @@ export interface DataLineageItemDefaultViewProps {
     showMinimap?: boolean;
     showControls?: boolean;
     edgeType?: EdgeType;
+    edgeAnimationTrace?: boolean;
+    edgeAnimationHighlight?: boolean;
+    rankSeparation?: number;
+    nodeSeparation?: number;
     hideIsolated?: boolean;
     focusSchema?: string | null;
     selectedSchemas?: string[];
@@ -153,16 +160,18 @@ const layoutCache = new Map<string, { positions: Map<string, { x: number; y: num
 const LAYOUT_CACHE_THRESHOLD = 300;
 const LAYOUT_CACHE_MAX_SIZE = 10;
 
-// Generate cache key from node IDs and layout direction
-const getLayoutCacheKey = (nodeIds: string[], direction: 'LR' | 'TB'): string => {
-  return `${direction}:${nodeIds.sort().join(',')}`;
+// Generate cache key from node IDs, layout direction, and spacing
+const getLayoutCacheKey = (nodeIds: string[], direction: 'LR' | 'TB', rankSep: number = 180, nodeSep: number = 80): string => {
+  return `${direction}:${rankSep}:${nodeSep}:${nodeIds.sort().join(',')}`;
 };
 
 // Dagre layout function with caching for large datasets
 const getLayoutedElements = (
   nodes: Node[],
   edges: Edge[],
-  direction: 'LR' | 'TB' = 'LR'
+  direction: 'LR' | 'TB' = 'LR',
+  rankSep: number = 180,
+  nodeSep: number = 80
 ): { nodes: Node[]; edges: Edge[] } => {
   if (nodes.length === 0) {
     return { nodes: [], edges };
@@ -173,7 +182,7 @@ const getLayoutedElements = (
 
   // Check cache for large datasets
   const nodeIds = nodes.map((n) => n.id);
-  const cacheKey = getLayoutCacheKey(nodeIds, direction);
+  const cacheKey = getLayoutCacheKey(nodeIds, direction, rankSep, nodeSep);
   const nodeIdSet = new Set(nodeIds);
 
   if (nodes.length > LAYOUT_CACHE_THRESHOLD && layoutCache.has(cacheKey)) {
@@ -199,8 +208,8 @@ const getLayoutedElements = (
 
   dagreGraph.setGraph({
     rankdir: direction,
-    nodesep: 80,
-    ranksep: 180,
+    nodesep: nodeSep,
+    ranksep: rankSep,
     marginx: 20,
     marginy: 20,
   });
@@ -304,6 +313,9 @@ interface ConvertOptions {
   edgeType?: EdgeType;
   // Theme mode override
   themeMode?: ThemeModeOverride;
+  // Edge animation preferences
+  edgeAnimationTrace?: boolean;
+  edgeAnimationHighlight?: boolean;
 }
 
 // Convert DataNodes to ReactFlow nodes and edges
@@ -326,6 +338,8 @@ const convertToFlowElements = (
     dataModelTypes = DEFAULT_DATA_MODEL_TYPES,
     edgeType = 'bezier',
     themeMode = 'auto',
+    edgeAnimationTrace = true,
+    edgeAnimationHighlight = false,
   } = options;
 
   // Get theme-aware colors for edges (respects themeMode override)
@@ -427,7 +441,7 @@ const convertToFlowElements = (
             source: dataNode.id,
             target: targetId,
             type: reactFlowEdgeType,
-            animated: isTraced,
+            animated: (isTraced && edgeAnimationTrace) || (isEdgeHighlighted && edgeAnimationHighlight),
             className: isTraced ? 'traced' : isDimmed ? 'dimmed' : '',
             markerEnd: {
               type: MarkerType.ArrowClosed,
@@ -497,6 +511,14 @@ function DataLineageGraphInner({
   const [edgeHighlightEdgeIds, setEdgeHighlightEdgeIds] = useState<Set<string>>(new Set());
   const isEdgeHighlightActive = edgeHighlightNodeIds.size > 0;
 
+  // Node info bar state (footer showing details)
+  const [infoBarNode, setInfoBarNode] = useState<{
+    nodeId: string;
+    nodeName: string;
+    schemaName: string;
+    objectType: string;
+  } | null>(null);
+
   // Use provided data from GraphQL
   const allDataNodes = data;
 
@@ -530,6 +552,11 @@ function DataLineageGraphInner({
     applyTrace,
     exitTraceMode,
     setHideCoWriters,
+    isPathFindingMode,
+    pathSourceNode,
+    startPathFinding,
+    applyPath,
+    cancelPathFinding,
   } = trace;
 
   // ============================================
@@ -667,11 +694,15 @@ function DataLineageGraphInner({
         dataModelTypes,
         edgeType,
         themeMode,
+        edgeAnimationTrace: initialPreferences?.edgeAnimationTrace ?? true,
+        edgeAnimationHighlight: initialPreferences?.edgeAnimationHighlight ?? false,
       }
     );
-    const layouted = getLayoutedElements(nodes, edges, layoutDirection);
+    const rankSep = initialPreferences?.rankSeparation ?? 180;
+    const nodeSep = initialPreferences?.nodeSeparation ?? 80;
+    const layouted = getLayoutedElements(nodes, edges, layoutDirection, rankSep, nodeSep);
     return { layoutedNodes: layouted.nodes, layoutedEdges: layouted.edges };
-  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, tracedNodeIds, tracedEdgeIds, traceStartNode, isTraceModeActive, isTraceFilterApplied, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode]);
+  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, tracedNodeIds, tracedEdgeIds, traceStartNode, isTraceModeActive, isTraceFilterApplied, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode, initialPreferences?.edgeAnimationTrace, initialPreferences?.edgeAnimationHighlight, initialPreferences?.rankSeparation, initialPreferences?.nodeSeparation]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(layoutedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
@@ -712,8 +743,18 @@ function DataLineageGraphInner({
 
       setEdgeHighlightNodeIds(highlightNodes);
       setEdgeHighlightEdgeIds(highlightEdges);
+
+      // Update info bar if it's open (follows clicked node)
+      if (infoBarNode) {
+        setInfoBarNode({
+          nodeId: clickedNode.id,
+          nodeName: clickedNode.name,
+          schemaName: clickedNode.schema,
+          objectType: clickedNode.object_type,
+        });
+      }
     },
-    [displayNodes, onNodeClick, lineageGraph]
+    [displayNodes, onNodeClick, lineageGraph, infoBarNode]
   );
 
   // Handle node double-click - start trace with direct neighbors (1 level up/down)
@@ -791,6 +832,7 @@ function DataLineageGraphInner({
     setContextMenu(null);
     setEdgeHighlightNodeIds(new Set());
     setEdgeHighlightEdgeIds(new Set());
+    setInfoBarNode(null);
   }, []);
 
   // Handle focus node (from search in ribbon)
@@ -852,7 +894,7 @@ function DataLineageGraphInner({
 
   // Memoized minimap node color function to prevent re-renders
   const minimapNodeColor = useCallback((node: Node) => {
-    const data = node.data as DataNode & { schemaColor?: string };
+    const data = node.data as unknown as DataNode & { schemaColor?: string };
     if (data?.schemaColor) {
       return data.schemaColor;
     }
@@ -962,6 +1004,24 @@ function DataLineageGraphInner({
     return undefined;
   }, [reactFlowInstance, isAnalysisFilterApplied]);
 
+  // Auto-fit view when focus schema changes (star icon click)
+  const prevFocusSchema = useRef(filters.focusSchema);
+  useEffect(() => {
+    if (!reactFlowInstance) return undefined;
+
+    if (prevFocusSchema.current !== filters.focusSchema) {
+      prevFocusSchema.current = filters.focusSchema;
+
+      const timer = setTimeout(() => {
+        reactFlowInstance.fitView({ padding: 0.2, duration: 400 });
+      }, 200);
+
+      return () => clearTimeout(timer);
+    }
+
+    return undefined;
+  }, [reactFlowInstance, filters.focusSchema]);
+
   return (
     <div className="data-lineage-view">
       {/* Demo Mode Banner - shown when using sample data */}
@@ -1007,6 +1067,16 @@ function DataLineageGraphInner({
           tracedCount={displayNodes.length}
           totalCount={filteredNodes.length}
           onExit={exitTraceMode}
+        />
+      )}
+
+      {/* Path Finder Bar - shown when in path finding mode */}
+      {isPathFindingMode && pathSourceNode && (
+        <PathFinderBar
+          sourceNodeName={pathSourceNode.name}
+          allNodes={displayNodes}
+          onFindPath={applyPath}
+          onClose={cancelPathFinding}
         />
       )}
 
@@ -1090,8 +1160,35 @@ function DataLineageGraphInner({
                 startTrace(contextMenu.nodeId, `${contextMenu.schemaName}.${contextMenu.nodeName}`);
                 setContextMenu(null);
               }}
+              onStartPathFinding={() => {
+                clearAnalysis();
+                startPathFinding(contextMenu.nodeId, `${contextMenu.schemaName}.${contextMenu.nodeName}`);
+                setContextMenu(null);
+              }}
               onShowSql={handleShowSql}
+              onShowDetails={() => {
+                setInfoBarNode({
+                  nodeId: contextMenu.nodeId,
+                  nodeName: contextMenu.nodeName,
+                  schemaName: contextMenu.schemaName,
+                  objectType: contextMenu.objectType,
+                });
+                setContextMenu(null);
+              }}
               onClose={() => setContextMenu(null)}
+            />
+          )}
+
+          {/* Node Info Bar - footer showing node details */}
+          {infoBarNode && (
+            <NodeInfoBar
+              nodeId={infoBarNode.nodeId}
+              nodeName={infoBarNode.nodeName}
+              schemaName={infoBarNode.schemaName}
+              objectType={infoBarNode.objectType}
+              lineageGraph={lineageGraph}
+              allNodes={displayNodes}
+              onClose={() => setInfoBarNode(null)}
             />
           )}
 

@@ -13,16 +13,17 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@fluentui/react": "^8.110.7",
     "@fluentui/react-components": "^9.7.2",
     "@fluentui/react-icons": "2.0.226",
     "@monaco-editor/react": "^4.7.0",
     "@ms-fabric/workload-client": "^3.0.0",
     "@reduxjs/toolkit": "^2.6.0",
     "@types/dagre": "^0.7.53",
+    "@xyflow/react": "^12.10.1",
     "dagre": "^0.8.5",
     "graphology": "^0.26.0",
     "graphology-components": "^1.5.4",
+    "graphology-shortest-path": "^2.1.0",
     "graphology-traversal": "^0.3.1",
     "history": "^4.9.0",
     "html-to-image": "^1.11.11",
@@ -35,7 +36,6 @@
     "react-i18next": "^15.0.1",
     "react-redux": "^9.2.0",
     "react-router-dom": "^5.3.4",
-    "reactflow": "^11.11.4",
     "uuid": "^11.0.5"
   },
   "devDependencies": {
