@@ -37,7 +37,7 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 | Click | Highlight node + neighbors |
 | Double-click | Quick trace (uses default levels from Settings) |
 | Right-click node | Context menu: Trace, View SQL, Copy Qualified Name |
-| Right-click header | Shows in/out degree counts (↑/↓) |
+| Right-click header | Schema (left) · ↑ in / ↓ out degree (right) |
 | Background click | Reset highlighting |
 
 ## Trace Mode
@@ -86,14 +86,14 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 | Fit View | Auto-fit viewport |
 | Expand | Toggle fullscreen mode |
 | Detail Search | Full-text DDL search |
-| Analyze | Dropdown: Islands, Hubs, Orphans, Longest Path, Cycles |
+| Analyze | Button — opens Analysis sidebar (Hubs); switch type via tabs inside sidebar |
 | Export | Save graph as image (PNG, JPEG, Draw.io) |
 | Help | Open help panel |
 | Database | Switch active source |
 
 ## Graph Analysis
 
-Access via ribbon **Analyze** dropdown. Results appear in the Analysis Sidebar with group highlighting.
+Access via ribbon **Analyze** button (opens Hubs by default). Switch to Islands, Orphans, Longest Path or Cycles using the tab strip at the top of the Analysis Sidebar.
 
 | Type | Algorithm | Description |
 |------|-----------|-------------|

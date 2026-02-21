@@ -13,6 +13,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   Button,
+  Badge,
   Input,
   Text,
   Tooltip,
@@ -28,8 +29,10 @@ import {
   ArrowLeft24Regular,
   Database24Regular,
   Code24Regular,
+  ChevronDown16Regular,
 } from '@fluentui/react-icons';
 import { SearchResult, LineageService } from './LineageService';
+import { ExternalRefType } from './types';
 import { SearchResultsList } from './SearchResultsList';
 import { DDLViewer } from './DDLViewer';
 import {
@@ -43,6 +46,10 @@ export interface SearchOverlayFilters {
   schemas: string[];
   selectedSchemas: string[];
   selectedTypes: string[];
+  availableExternalTypes: ExternalRefType[];
+  selectedExternalTypes: ExternalRefType[];
+  availableDataModelTypes: string[];
+  selectedDataModelTypes: string[];
   sourceId?: number;
 }
 
@@ -57,7 +64,17 @@ export interface DataLineageSearchOverlayProps {
   service: LineageService | null;
   /** Filter configuration from editor */
   filters: SearchOverlayFilters;
+  /** Called when user changes schema/type filters — shared state with main graph */
+  onFiltersChange: (schemas: string[], types: string[], externalTypes: ExternalRefType[], dataModelTypes: string[]) => void;
 }
+
+const MANAGED_TYPES = ['Table', 'View', 'Stored Procedure', 'Function'];
+
+const EXTERNAL_TYPE_LABELS: Record<ExternalRefType, string> = {
+  FILE: 'File Storage',
+  OTHER_DB: 'Other Database',
+  LINK: 'External Link',
+};
 
 export function DataLineageSearchOverlay({
   isOpen,
@@ -65,6 +82,7 @@ export function DataLineageSearchOverlay({
   onFocusNode,
   service,
   filters,
+  onFiltersChange,
 }: DataLineageSearchOverlayProps) {
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,39 +92,46 @@ export function DataLineageSearchOverlay({
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
-  // Filter state - initialized from props
-  const [availableSchemas, setAvailableSchemas] = useState<string[]>([]);
-  const [selectedSchemas, setSelectedSchemas] = useState<Set<string>>(new Set());
-  const availableTypes = ['Table', 'View', 'Stored Procedure', 'Function'];
-  const [selectedTypes, setSelectedTypes] = useState<Set<string>>(new Set(availableTypes));
-  const [activeSourceId, setActiveSourceId] = useState<number | undefined>(undefined);
-  const [filtersReady, setFiltersReady] = useState(false);
+  // Fully controlled filter state — derived from props, no local copy
+
+  const availableSchemas = filters.schemas.filter(s => s && s.trim().length > 0);
+  const selectedSchemas = new Set(filters.selectedSchemas.filter(s => s && s.trim().length > 0));
+
+  // Full set of selected object types (preserves 'External' entry for pass-through)
+  const selectedObjectTypes = new Set(filters.selectedTypes);
+  // Only the 4 checkboxes we render as individual items
+  const selectedTypes = new Set(filters.selectedTypes.filter(t => MANAGED_TYPES.includes(t)));
+
+  const availableExternalTypes = filters.availableExternalTypes;
+  const selectedExternalTypes = filters.selectedExternalTypes;
+  // External parent checkbox state comes from selectedObjectTypes, not the filtered selectedTypes
+  const isExternalParentChecked = selectedObjectTypes.has('External');
+  const allExtSubSelected = availableExternalTypes.length > 0 &&
+    selectedExternalTypes.length === availableExternalTypes.length;
+  const someExtSubSelected = selectedExternalTypes.length > 0 && !allExtSubSelected;
+
+  const availableDataModelTypes = filters.availableDataModelTypes;
+  const selectedDataModelTypes = filters.selectedDataModelTypes;
+  const activeSourceId = filters.sourceId;
+  const filtersReady = isOpen && availableSchemas.length > 0;
+
+  // Badge: count top-level checkboxes only (External parent = 1, not per sub-type)
+  const totalTypeCount = MANAGED_TYPES.length +
+    (availableExternalTypes.length > 0 ? 1 : 0) +
+    availableDataModelTypes.length;
+  const selectedTypeCount = selectedTypes.size +
+    (isExternalParentChecked ? 1 : 0) +
+    selectedDataModelTypes.length;
+
+  // Expand/collapse External sub-types
+  const [isExternalExpanded, setIsExternalExpanded] = useState(false);
 
   // Resizable panel state (percentage for results panel height)
   const [resultsPanelHeight, setResultsPanelHeight] = useState(DETAIL_SEARCH_HEIGHT_DEFAULT_PCT);
   const [isResizing, setIsResizing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Initialize filters from props when overlay opens
-  useEffect(() => {
-    if (isOpen && filters) {
-      // Filter out empty schemas
-      const validSchemas = filters.schemas.filter(s => s && s.trim().length > 0);
-      setAvailableSchemas(validSchemas);
-
-      const validSelected = filters.selectedSchemas.filter(s => s && s.trim().length > 0);
-      setSelectedSchemas(new Set(validSelected.length > 0 ? validSelected : validSchemas));
-
-      if (filters.selectedTypes.length > 0) {
-        setSelectedTypes(new Set(filters.selectedTypes));
-      }
-
-      setActiveSourceId(filters.sourceId);
-      setFiltersReady(true);
-    }
-  }, [isOpen, filters]);
-
-  // Reset state when overlay closes
+  // Reset search state when overlay closes
   useEffect(() => {
     if (!isOpen) {
       setSearchQuery('');
@@ -114,7 +139,6 @@ export function DataLineageSearchOverlay({
       setResults([]);
       setSelectedResult(null);
       setSearchError(null);
-      setFiltersReady(false);
     }
   }, [isOpen]);
 
@@ -131,7 +155,7 @@ export function DataLineageSearchOverlay({
       const schemasFilter = selectedSchemas.size < availableSchemas.length
         ? [...selectedSchemas].join(',')
         : undefined;
-      const typesFilter = selectedTypes.size < availableTypes.length
+      const typesFilter = selectedTypes.size < MANAGED_TYPES.length
         ? [...selectedTypes].join(',')
         : undefined;
 
@@ -158,7 +182,7 @@ export function DataLineageSearchOverlay({
     } finally {
       setIsSearching(false);
     }
-  }, [service, selectedSchemas, selectedTypes, availableSchemas.length, availableTypes.length, activeSourceId]);
+  }, [service, selectedSchemas, selectedTypes, availableSchemas.length, activeSourceId]);
 
   // Handle search submit (Enter key)
   const handleSearchSubmit = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -234,49 +258,72 @@ export function DataLineageSearchOverlay({
     };
   }, [isResizing]);
 
-  // Schema filter toggle
+  // Schema filter toggle — writes directly to shared state via onFiltersChange
   const toggleSchema = useCallback((schema: string) => {
-    setSelectedSchemas(prev => {
-      const next = new Set(prev);
-      if (next.has(schema)) {
-        next.delete(schema);
-      } else {
-        next.add(schema);
-      }
-      return next;
-    });
-  }, []);
+    const next = new Set(selectedSchemas);
+    if (next.has(schema)) { next.delete(schema); } else { next.add(schema); }
+    onFiltersChange([...next], [...selectedObjectTypes], selectedExternalTypes, selectedDataModelTypes);
+  }, [selectedSchemas, selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
 
-  // Type filter toggle
+  // Type filter toggle (MANAGED_TYPES only — uses selectedObjectTypes as base to preserve 'External')
   const toggleType = useCallback((type: string) => {
-    setSelectedTypes(prev => {
-      const next = new Set(prev);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }, []);
+    const next = new Set(selectedObjectTypes);
+    if (next.has(type)) { next.delete(type); } else { next.add(type); }
+    onFiltersChange([...selectedSchemas], [...next], selectedExternalTypes, selectedDataModelTypes);
+  }, [selectedSchemas, selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
+
+  // External parent checkbox toggle
+  const toggleExternalParent = useCallback((checked: boolean) => {
+    const next = new Set(selectedObjectTypes);
+    if (checked) {
+      next.add('External');
+      onFiltersChange([...selectedSchemas], [...next], availableExternalTypes, selectedDataModelTypes);
+    } else {
+      next.delete('External');
+      onFiltersChange([...selectedSchemas], [...next], [], selectedDataModelTypes);
+    }
+  }, [selectedSchemas, selectedObjectTypes, availableExternalTypes, selectedDataModelTypes, onFiltersChange]);
+
+  // External sub-type toggle
+  const toggleExternalType = useCallback((extType: ExternalRefType, checked: boolean) => {
+    const next = checked
+      ? [...new Set([...selectedExternalTypes, extType])]
+      : selectedExternalTypes.filter(t => t !== extType);
+    // Ensure External parent tracks sub-type state
+    const nextObjTypes = new Set(selectedObjectTypes);
+    if (next.length > 0) { nextObjTypes.add('External'); } else { nextObjTypes.delete('External'); }
+    onFiltersChange([...selectedSchemas], [...nextObjTypes], next, selectedDataModelTypes);
+  }, [selectedSchemas, selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
+
+  // DataModel type toggle
+  const toggleDataModelType = useCallback((dmType: string) => {
+    const next = selectedDataModelTypes.includes(dmType)
+      ? selectedDataModelTypes.filter(t => t !== dmType)
+      : [...selectedDataModelTypes, dmType];
+    onFiltersChange([...selectedSchemas], [...selectedObjectTypes], selectedExternalTypes, next);
+  }, [selectedSchemas, selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
 
   // Select all/none for schemas
   const selectAllSchemas = useCallback(() => {
-    setSelectedSchemas(new Set(availableSchemas));
-  }, [availableSchemas]);
+    onFiltersChange(availableSchemas, [...selectedObjectTypes], selectedExternalTypes, selectedDataModelTypes);
+  }, [availableSchemas, selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
 
   const selectNoSchemas = useCallback(() => {
-    setSelectedSchemas(new Set());
-  }, []);
+    onFiltersChange([], [...selectedObjectTypes], selectedExternalTypes, selectedDataModelTypes);
+  }, [selectedObjectTypes, selectedExternalTypes, selectedDataModelTypes, onFiltersChange]);
 
   // Select all/none for types
   const selectAllTypes = useCallback(() => {
-    setSelectedTypes(new Set(availableTypes));
-  }, []);
+    const allObjTypes: string[] = [
+      ...MANAGED_TYPES,
+      ...(availableExternalTypes.length > 0 ? ['External'] : []),
+    ];
+    onFiltersChange([...selectedSchemas], allObjTypes, availableExternalTypes, availableDataModelTypes);
+  }, [selectedSchemas, availableExternalTypes, availableDataModelTypes, onFiltersChange]);
 
   const selectNoTypes = useCallback(() => {
-    setSelectedTypes(new Set());
-  }, []);
+    onFiltersChange([...selectedSchemas], [], [], []);
+  }, [selectedSchemas, onFiltersChange]);
 
   // Don't render if not open
   if (!isOpen) return null;
@@ -330,13 +377,20 @@ export function DataLineageSearchOverlay({
             </Button>
           </div>
 
-          {/* Schema filter - only show when filters are loaded */}
+          {/* Schema filter */}
           {filtersReady && (
             <Popover>
               <PopoverTrigger>
                 <Tooltip content="Filter by schema" relationship="label">
                   <Button appearance="subtle" icon={<Database24Regular />}>
-                    Schemas ({selectedSchemas.size}/{availableSchemas.length})
+                    Schemas
+                    <Badge
+                      appearance="filled"
+                      size="small"
+                      style={{ marginLeft: 4 }}
+                    >
+                      {selectedSchemas.size}/{availableSchemas.length}
+                    </Badge>
                   </Button>
                 </Tooltip>
               </PopoverTrigger>
@@ -362,17 +416,24 @@ export function DataLineageSearchOverlay({
             </Popover>
           )}
 
-          {/* Type filter - only show when filters are loaded */}
+          {/* Type filter */}
           {filtersReady && (
             <Popover>
               <PopoverTrigger>
                 <Tooltip content="Filter by object type" relationship="label">
                   <Button appearance="subtle" icon={<Code24Regular />}>
-                    Types ({selectedTypes.size}/{availableTypes.length})
+                    Types
+                    <Badge
+                      appearance="filled"
+                      size="small"
+                      style={{ marginLeft: 4 }}
+                    >
+                      {selectedTypeCount}/{totalTypeCount}
+                    </Badge>
                   </Button>
                 </Tooltip>
               </PopoverTrigger>
-              <PopoverSurface className="data-lineage-search__filter-popover">
+              <PopoverSurface className="data-lineage-search__filter-popover data-lineage-search__filter-popover--wide">
                 <div className="filter-popover-header">
                   <Text weight="semibold">Object Types</Text>
                   <div className="filter-popover-actions">
@@ -380,8 +441,13 @@ export function DataLineageSearchOverlay({
                     <Button size="small" appearance="subtle" onClick={selectNoTypes}>None</Button>
                   </div>
                 </div>
+
+                {/* Object Types section */}
+                <div className="filter-popover-section">
+                  <Text size={200} weight="semibold" className="filter-popover-section-header">OBJECT TYPES</Text>
+                </div>
                 <div className="filter-popover-list">
-                  {availableTypes.map(type => (
+                  {MANAGED_TYPES.map(type => (
                     <Checkbox
                       key={type}
                       label={type}
@@ -389,7 +455,75 @@ export function DataLineageSearchOverlay({
                       onChange={() => toggleType(type)}
                     />
                   ))}
+
+                  {/* External — with collapsible sub-types */}
+                  {availableExternalTypes.length > 0 && (
+                    <React.Fragment>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <Checkbox
+                          label="External"
+                          checked={
+                            isExternalParentChecked && allExtSubSelected ? true
+                              : isExternalParentChecked && someExtSubSelected ? 'mixed'
+                              : isExternalParentChecked ? true
+                              : false
+                          }
+                          onChange={(_, data) => toggleExternalParent(data.checked as boolean)}
+                          style={{ flex: 1 }}
+                        />
+                        <Button
+                          size="small"
+                          appearance="subtle"
+                          icon={
+                            <ChevronDown16Regular
+                              style={{
+                                transform: isExternalExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                                transition: 'transform 0.15s',
+                              }}
+                            />
+                          }
+                          onClick={() => setIsExternalExpanded(v => !v)}
+                          aria-label={isExternalExpanded ? 'Collapse external types' : 'Expand external types'}
+                          style={{ minWidth: 24, padding: 0 }}
+                        />
+                      </div>
+                      {isExternalExpanded && (
+                        <div className="filter-popover-subtypes">
+                          {availableExternalTypes.map(extType => (
+                            <Checkbox
+                              key={extType}
+                              label={EXTERNAL_TYPE_LABELS[extType]}
+                              checked={isExternalParentChecked && selectedExternalTypes.includes(extType)}
+                              disabled={!isExternalParentChecked}
+                              onChange={(_, data) => toggleExternalType(extType, data.checked as boolean)}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  )}
                 </div>
+
+                {/* Data Model Types section */}
+                {availableDataModelTypes.length > 0 && (
+                  <>
+                    <div className="filter-popover-divider" />
+                    <div className="filter-popover-section">
+                      <Text size={200} weight="semibold" className="filter-popover-section-header">DATA MODEL TYPES</Text>
+                    </div>
+                    <div className="filter-popover-list">
+                      {availableDataModelTypes.map(dmType => (
+                        <Checkbox
+                          key={dmType}
+                          label={dmType}
+                          checked={selectedDataModelTypes.includes(dmType)}
+                          onChange={() => toggleDataModelType(dmType)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+
               </PopoverSurface>
             </Popover>
           )}

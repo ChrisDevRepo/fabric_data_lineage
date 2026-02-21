@@ -25,12 +25,7 @@ import {
 } from '@fluentui/react-icons';
 import {
   Dropdown,
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuList,
-  MenuPopover,
-  MenuTrigger,
+  Button,
   Option,
   Spinner,
   Tooltip,
@@ -240,24 +235,16 @@ export function DataLineageItemRibbon({
         {isGraphView && (
           <div className={styles.extraActionsContainer}>
             {onAnalysis && (
-              <Menu>
-                <MenuTrigger disableButtonEnhancement>
-                  <Tooltip content={t('AnalyzeTooltip')} relationship="label">
-                    <MenuButton appearance="subtle" icon={<DataUsage24Regular />} size="small">
-                      {t('Analyze')}
-                    </MenuButton>
-                  </Tooltip>
-                </MenuTrigger>
-                <MenuPopover>
-                  <MenuList>
-                    <MenuItem onClick={() => onAnalysis('islands')}>{t('AnalysisIslands')}</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('hubs')}>{t('AnalysisHubs')}</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('orphans')}>{t('AnalysisOrphans')}</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('longest-path')}>{t('AnalysisLongestPath')}</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('cycles')}>{t('AnalysisCycles')}</MenuItem>
-                  </MenuList>
-                </MenuPopover>
-              </Menu>
+              <Tooltip content={t('AnalyzeTooltip')} relationship="label">
+                <Button
+                  appearance="subtle"
+                  icon={<DataUsage24Regular />}
+                  size="small"
+                  onClick={() => onAnalysis('hubs')}
+                >
+                  {t('Analyze')}
+                </Button>
+              </Tooltip>
             )}
             {onExportImage && (
               <ExportDialog onExport={onExportImage} />

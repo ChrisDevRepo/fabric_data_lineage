@@ -12,6 +12,8 @@ import {
   Text,
   Badge,
   Divider,
+  Tab,
+  TabList,
   Tooltip,
   makeStyles,
   tokens,
@@ -57,11 +59,21 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: tokens.spacingVerticalS,
-    paddingBottom: tokens.spacingVerticalS,
-    paddingLeft: tokens.spacingHorizontalM,
+    paddingTop: tokens.spacingVerticalXS,
+    paddingBottom: 0,
+    paddingLeft: tokens.spacingHorizontalXS,
     paddingRight: tokens.spacingHorizontalXS,
     flexShrink: 0,
+    gap: tokens.spacingHorizontalXS,
+  },
+  tabList: {
+    flex: 1,
+    minWidth: 0,
+    overflowX: 'auto',
+    '& .fui-Tab': {
+      paddingLeft: tokens.spacingHorizontalXS,
+      paddingRight: tokens.spacingHorizontalXS,
+    },
   },
   description: {
     paddingLeft: tokens.spacingHorizontalM,
@@ -169,6 +181,7 @@ interface AnalysisSidebarProps {
   onSelectGroup: (group: AnalysisGroup) => void;
   onShowAll: () => void;
   onClose: () => void;
+  onSwitchType?: (type: AnalysisType) => void;
 }
 
 export function AnalysisSidebar({
@@ -176,17 +189,35 @@ export function AnalysisSidebar({
   onSelectGroup,
   onShowAll,
   onClose,
+  onSwitchType,
 }: AnalysisSidebarProps) {
   const styles = useStyles();
   const { type, result, activeGroupId } = analysisMode;
 
+  const ALL_TYPES: { value: AnalysisType; label: string }[] = [
+    { value: 'islands', label: 'Islands' },
+    { value: 'hubs', label: 'Hubs' },
+    { value: 'orphans', label: 'Orphans' },
+    { value: 'longest-path', label: 'Path' },
+    { value: 'cycles', label: 'Cycles' },
+  ];
+
   return (
     <div className={styles.container}>
-      {/* Header */}
+      {/* Header: tab strip + close */}
       <div className={styles.header}>
-        <Text weight="semibold" size={400}>
-          {ANALYSIS_TITLES[type]}
-        </Text>
+        <TabList
+          size="small"
+          selectedValue={type}
+          onTabSelect={(_, data) => onSwitchType?.(data.value as AnalysisType)}
+          className={styles.tabList}
+        >
+          {ALL_TYPES.map(t => (
+            <Tooltip key={t.value} content={ANALYSIS_DESCRIPTIONS[t.value]} relationship="label">
+              <Tab value={t.value}>{t.label}</Tab>
+            </Tooltip>
+          ))}
+        </TabList>
         <Tooltip content="Close analysis" relationship="label">
           <Button
             appearance="subtle"
@@ -196,11 +227,6 @@ export function AnalysisSidebar({
             aria-label="Close analysis"
           />
         </Tooltip>
-      </div>
-
-      {/* Description */}
-      <div className={styles.description}>
-        <Text size={200}>{ANALYSIS_DESCRIPTIONS[type]}</Text>
       </div>
 
       <Divider />

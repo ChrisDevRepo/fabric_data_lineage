@@ -123,15 +123,17 @@ export function NodeContextMenu({
       <MenuList>
         {/* Header showing node name and degree counts */}
         <div className="node-context-menu__header">
-          <span className="node-context-menu__schema">{schemaName}</span>
+          <div className="node-context-menu__header-row">
+            <span className="node-context-menu__schema">{schemaName}</span>
+            {lineageGraph && lineageGraph.hasNode(nodeId) && (
+              <span className="node-context-menu__degrees">
+                <Text size={200}>
+                  ↑ {lineageGraph.inDegree(nodeId)}  ↓ {lineageGraph.outDegree(nodeId)}
+                </Text>
+              </span>
+            )}
+          </div>
           <span className="node-context-menu__name">{nodeName}</span>
-          {lineageGraph && lineageGraph.hasNode(nodeId) && (
-            <span className="node-context-menu__degrees">
-              <Text size={200}>
-                ↑ {lineageGraph.inDegree(nodeId)}  ↓ {lineageGraph.outDegree(nodeId)}
-              </Text>
-            </span>
-          )}
         </div>
 
         <MenuDivider />

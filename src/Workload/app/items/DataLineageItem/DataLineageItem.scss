@@ -592,6 +592,36 @@
   gap: var(--spacingVerticalXS);
 }
 
+.filter-popover-divider {
+  height: 1px;
+  background: var(--colorNeutralStroke2);
+  margin: var(--spacingVerticalS) 0;
+}
+
+.filter-popover-section-header {
+  display: block;
+  padding: var(--spacingVerticalXS) 0;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase100);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.filter-popover-section {
+  margin-top: var(--spacingVerticalS);
+
+  &:first-of-type {
+    margin-top: 0;
+  }
+}
+
+.filter-popover-subtypes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  padding-left: var(--spacingHorizontalL);
+}
+
 // Override Fluent UI Tooltip surface width constraint
 // Fluent tooltips are portaled, so we target by role and content
 [role="tooltip"]:has(.data-lineage-node-tooltip) {
@@ -746,6 +776,13 @@
     background: var(--colorNeutralBackground2);
   }
 
+  &__header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacingHorizontalS);
+  }
+
   &__schema {
     font-size: var(--fontSizeBase100);
     color: var(--colorNeutralForeground3);
@@ -760,8 +797,9 @@
   }
 
   &__degrees {
-    margin-top: var(--spacingVerticalXXS);
     color: var(--colorNeutralForeground3);
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }
 
@@ -1034,8 +1072,12 @@
   &__filter-popover {
     padding: var(--spacingVerticalM);
     min-width: 200px;
-    max-height: 300px;
+    max-height: min(500px, 70vh);
     overflow-y: auto;
+
+    &--wide {
+      min-width: 280px;
+    }
   }
 
   // Main content area with resizable panels

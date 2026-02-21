@@ -3,11 +3,6 @@
  *
  * Main editor component for the Data Lineage visualization.
  * Uses ItemEditor from the toolkit with view registration.
- *
- * Updated to follow Fabric UX guidelines:
- * - Single ribbon with all controls
- * - Expand button for fullscreen-like experience via page.open()
- * - Refresh button tests GraphQL connectivity
  */
 
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
@@ -62,6 +57,14 @@ enum SaveStatus {
   NotSaved = 'NotSaved',
   Saving = 'Saving',
   Saved = 'Saved',
+}
+
+function formatCacheAge(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''}`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days > 1 ? 's' : ''}`;
 }
 
 export function DataLineageItemEditor(props: PageProps) {
@@ -688,21 +691,18 @@ export function DataLineageItemEditor(props: PageProps) {
   }, [loadLineageData, activeSourceId]);
 
 
-  // Fit view handler (delegates to graph controls)
   const handleFitView = useCallback(() => {
     if (graphControls) {
       graphControls.fitView();
     }
   }, [graphControls]);
 
-  // Export to image handler (delegates to graph controls)
   const handleExportImage = useCallback((settings: ExportSettings) => {
     if (graphControls) {
       graphControls.exportToImage(settings);
     }
   }, [graphControls]);
 
-  // Analysis handler (delegates to graph controls)
   const handleAnalysis = useCallback((type: AnalysisType) => {
     if (graphControls) {
       graphControls.startAnalysis(type);
@@ -762,17 +762,43 @@ export function DataLineageItemEditor(props: PageProps) {
     // Filter selected schemas to exclude empty/whitespace values
     const filteredSelectedSchemas = currentDefinition.selectedSchemas?.filter(s => s && s.trim().length > 0) || [];
 
+    // Compute available external types from data (same as useLineageFilters)
+    const extTypeOrder: ExternalRefType[] = ['FILE', 'OTHER_DB', 'LINK'];
+    const presentExtTypes = new Set<ExternalRefType>();
+    lineageData.forEach(n => { if (n.is_external && n.external_ref_type) presentExtTypes.add(n.external_ref_type); });
+    const availableExternalTypes = extTypeOrder.filter(t => presentExtTypes.has(t));
+
+    // Data model types from settings
+    const availableDataModelTypes = currentDefinition.dataModelConfig?.types?.map(t => t.name) || [];
+
     return {
       schemas,
       selectedSchemas: filteredSelectedSchemas,
       selectedTypes: currentDefinition.selectedObjectTypes || [],
+      availableExternalTypes,
+      selectedExternalTypes: currentDefinition.selectedExternalTypes || [],
+      availableDataModelTypes,
+      selectedDataModelTypes: currentDefinition.selectedDataModelTypes || [],
       sourceId: activeSourceId,
     };
-  }, [lineageData, currentDefinition.selectedSchemas, currentDefinition.selectedObjectTypes, activeSourceId]);
+  }, [lineageData, currentDefinition.selectedSchemas, currentDefinition.selectedObjectTypes, currentDefinition.selectedExternalTypes, currentDefinition.selectedDataModelTypes, currentDefinition.dataModelConfig, activeSourceId]);
 
   // Handle search overlay close
   const handleSearchOverlayClose = useCallback(() => {
     setShowSearchOverlay(false);
+  }, []);
+
+  // Handle filter changes from detail search overlay — all filter types now synced
+  const handleSearchFiltersChange = useCallback((schemas: string[], types: string[], externalTypes: ExternalRefType[], dataModelTypes: string[]) => {
+    setCurrentDefinition(prev => ({
+      ...prev,
+      selectedSchemas: schemas,
+      selectedObjectTypes: (types as ObjectType[]),
+      selectedExternalTypes: externalTypes,
+      selectedDataModelTypes: dataModelTypes,
+    }));
+    setSaveStatus(SaveStatus.NotSaved);
+    filterCacheRef.current?.set({ selectedSchemas: schemas });
   }, []);
 
   // Handle focus node from search overlay (called before close)
@@ -793,12 +819,10 @@ export function DataLineageItemEditor(props: PageProps) {
     }
   }, [workloadClient]);
 
-  // Controls ready callback
   const handleControlsReady = useCallback((c: GraphControls) => {
     setGraphControls(c);
   }, []);
 
-  // Check if save is enabled
   const isSaveEnabled = saveStatus !== SaveStatus.Saved && saveStatus !== SaveStatus.Saving;
 
   // Single boot effect: loadSources resolves the active sourceId then calls loadLineageData(sourceId)
@@ -838,15 +862,6 @@ export function DataLineageItemEditor(props: PageProps) {
       excludedCount: lineageData.length - filtered.length,
     };
   }, [lineageData, currentDefinition.dataModelConfig?.excludePatterns]);
-
-  // Helper to format cache age
-  const formatCacheAge = (minutes: number): string => {
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''}`;
-    const days = Math.floor(hours / 24);
-    return `${days} day${days > 1 ? 's' : ''}`;
-  };
 
   // Memoize the view components to prevent unnecessary re-renders
   // Detect "connected but empty" state: load completed, no error, but no data
@@ -972,6 +987,7 @@ export function DataLineageItemEditor(props: PageProps) {
         onFocusNode={handleSearchFocusNode}
         service={lineageServiceRef}
         filters={searchOverlayFilters}
+        onFiltersChange={handleSearchFiltersChange}
       />
     </>
   );

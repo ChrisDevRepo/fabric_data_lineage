@@ -2,8 +2,7 @@
  * DataLineageItem Default View
  *
  * Main visualization using ReactFlow with Dagre layout.
- * Toolbar has been moved to the Fabric Ribbon (per UX guidelines).
- * This component now receives filters from the editor.
+ * Filters live here (not in Editor) to avoid flickering on re-mount.
  *
  * Node Interactions:
  * - Single click: Highlight node + neighbors, dim others (visual only)
@@ -12,8 +11,8 @@
  * - Click background: Reset highlighting, close context menu
  *
  * Layout Configuration:
- * - Dagre: nodesep=45, ranksep=90 (VS Code-like compact DAG spacing)
- * - Node width: 140-180px (90th percentile of name lengths, truncate with ellipsis)
+ * - Dagre: nodesep=80, ranksep=180 (default; user-configurable in Settings)
+ * - Node width: 200px (uniform for all nodes)
  */
 
 import React, { useMemo, useCallback, useState, useEffect, useRef } from 'react';
@@ -267,16 +266,8 @@ const getLayoutedElements = (
   return { nodes: layoutedNodes, edges: validEdges };
 };
 
-// Fixed node width - uniform for all nodes (matches layout nodeWidth)
+// Fixed node width - uniform for all nodes
 const NODE_WIDTH = 200;
-
-/**
- * Returns fixed node width for uniform node sizing.
- * All nodes are the same width regardless of content length.
- */
-function calculateNodeWidth(_nodes: DataNode[]): number {
-  return NODE_WIDTH;
-}
 
 // Options for trace highlighting
 interface ConvertOptions {
@@ -286,7 +277,7 @@ interface ConvertOptions {
   traceStartNodeId?: string;
   isTraceModeActive?: boolean;
   layoutDirection?: 'LR' | 'TB';
-  // Edge click highlighting (from main)
+  // Edge click highlighting
   edgeHighlightNodeIds?: Set<string>;
   edgeHighlightEdgeIds?: Set<string>;
   isEdgeHighlightActive?: boolean;
@@ -300,7 +291,6 @@ interface ConvertOptions {
   themeMode?: ThemeModeOverride;
   // Edge animation preferences
   edgeAnimationTrace?: boolean;
-  edgeAnimationHighlight?: boolean;
 }
 
 // Convert DataNodes to ReactFlow nodes and edges
@@ -496,7 +486,6 @@ function DataLineageGraphInner({
   const [ddlViewerNode, setDdlViewerNode] = useState<DDLViewerNode | null>(null);
   const reactFlowInstance = useReactFlow();
 
-  // Edge click highlight state (matches main)
   const [edgeHighlightNodeIds, setEdgeHighlightNodeIds] = useState<Set<string>>(new Set());
   const [edgeHighlightEdgeIds, setEdgeHighlightEdgeIds] = useState<Set<string>>(new Set());
   const isEdgeHighlightActive = edgeHighlightNodeIds.size > 0;
@@ -657,9 +646,7 @@ function DataLineageGraphInner({
   // Total nodes count for display (use provided total or data length)
   const totalNodes = totalCount ?? allDataNodes.length;
 
-  // Calculate node width ONCE based on all data (not filtered)
-  // This ensures consistent node sizes regardless of current filter state
-  const nodeWidth = useMemo(() => calculateNodeWidth(allDataNodes), [allDataNodes]);
+  const nodeWidth = NODE_WIDTH;
 
   // When trace/analysis filter is applied, only show relevant nodes
   // This is the key difference from just highlighting - we actually FILTER the graph
@@ -694,10 +681,8 @@ function DataLineageGraphInner({
   const effectiveIsTraceModeActive = isTraceModeActive || isTraceFilterApplied || isAnalysisFilterApplied;
 
   // Single memo — layout (Dagre) + click highlight in one pass.
-  // Matches main branch pattern exactly: Dagre + highlight are computed together.
-  // The Phase 1/Phase 2 split introduced NaN edge positions during trace mode
-  // because Dagre ran in Phase 1 without the highlight context it expects.
-  const edgeAnimationHighlight = initialPreferences?.edgeAnimationHighlight ?? false;
+  // Keeping these together prevents NaN edge positions: splitting into two phases caused
+  // Dagre to run without the highlight context, which broke edge positions in trace mode.
   const { layoutedNodes, layoutedEdges } = useMemo(() => {
     const { nodes, edges } = convertToFlowElements(
       displayNodes,
@@ -717,14 +702,13 @@ function DataLineageGraphInner({
         edgeType,
         themeMode,
         edgeAnimationTrace: initialPreferences?.edgeAnimationTrace ?? true,
-        edgeAnimationHighlight,
       }
     );
     const rankSep = initialPreferences?.rankSeparation ?? 180;
     const nodeSep = initialPreferences?.nodeSeparation ?? 80;
     const layouted = getLayoutedElements(nodes, edges, layoutDirection, rankSep, nodeSep);
     return { layoutedNodes: layouted.nodes, layoutedEdges: layouted.edges };
-  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, effectiveTracedNodeIds, effectiveTracedEdgeIds, traceStartNode, effectiveIsTraceModeActive, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode, initialPreferences?.edgeAnimationTrace, initialPreferences?.rankSeparation, initialPreferences?.nodeSeparation, edgeAnimationHighlight]);
+  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, effectiveTracedNodeIds, effectiveTracedEdgeIds, traceStartNode, effectiveIsTraceModeActive, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode, initialPreferences?.edgeAnimationTrace, initialPreferences?.rankSeparation, initialPreferences?.nodeSeparation]);
 
   // useNodesState/useEdgesState properly integrates with ReactFlow's internal measurement
   // system (node.measured width/height for edge handle positions). Plain useState does not,
@@ -738,7 +722,6 @@ function DataLineageGraphInner({
     setEdges(layoutedEdges);
   }, [layoutedNodes, layoutedEdges, setNodes, setEdges]);
 
-  // Handle node click — single state update, highlight computed in Phase 2 (VSCode pattern)
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       const clickedNode = displayNodes.find((n) => n.id === node.id);
@@ -870,7 +853,7 @@ function DataLineageGraphInner({
     setSelectedNodeId(undefined);
     setEdgeHighlightNodeIds(new Set());
     setEdgeHighlightEdgeIds(new Set());
-    setInfoBarNode(null);
+    // NodeInfoBar persists until explicitly closed via X button
   }, []);
 
   // Handle focus node (from search in ribbon)
@@ -1108,6 +1091,7 @@ function DataLineageGraphInner({
               onSelectGroup={handleSelectAnalysisGroup}
               onShowAll={handleShowAllAnalysis}
               onClose={handleCloseAnalysis}
+              onSwitchType={handleStartAnalysis}
             />
           )}
           {/* Legend overlay - floats on top of graph */}
