@@ -87,7 +87,7 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 | Fit View | Auto-fit viewport |
 | Expand | Toggle fullscreen mode |
 | Detail Search | Full-text DDL search |
-| Analyze | Button — opens Analysis sidebar (Hubs); switch type via tabs inside sidebar |
+| Analyze | Open Analysis sidebar (default: Hubs) |
 | Export | Save graph as image (PNG, JPEG, Draw.io) |
 | Help | Open help panel |
 | Database | Switch active source |
