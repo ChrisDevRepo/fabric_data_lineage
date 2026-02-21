@@ -4,17 +4,12 @@
  * Help panel component for the Data Lineage item.
  * Opened via Fabric's panel.open() API from the Ribbon.
  *
- * Content adapted from legacy InfoModal with shortened descriptions
- * to fit the Fabric panel UX pattern.
+ * Flat card-based layout — all content visible without clicking.
  */
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Accordion,
-  AccordionItem,
-  AccordionHeader,
-  AccordionPanel,
   Button,
   Link,
   Text,
@@ -27,11 +22,13 @@ import {
   ArrowMove24Regular,
   Search24Regular,
   Filter24Regular,
+  ArrowDownload24Regular,
   ArrowRight24Regular,
   Code24Regular,
   Dismiss24Regular,
   Settings24Regular,
   PlugConnected24Regular,
+  DataTreemap24Regular,
 } from '@fluentui/react-icons';
 import { PageProps } from '../../App';
 import { callPanelClose } from '../../controller/PanelController';
@@ -47,6 +44,7 @@ const useStyles = makeStyles({
     padding: tokens.spacingVerticalL,
     paddingBottom: tokens.spacingVerticalM,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    flexShrink: 0,
   },
   headerTop: {
     display: 'flex',
@@ -57,22 +55,29 @@ const useStyles = makeStyles({
   logo: {
     display: 'flex',
     alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
+    gap: tokens.spacingHorizontalM,
   },
   logoIcon: {
-    width: '32px',
-    height: '32px',
+    width: '40px',
+    height: '40px',
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorBrandBackground,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     color: tokens.colorNeutralForegroundOnBrand,
+    flexShrink: 0,
+  },
+  headerText: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2px',
   },
   title: {
     fontSize: tokens.fontSizeBase500,
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1,
+    lineHeight: tokens.lineHeightBase500,
   },
   subtitle: {
     fontSize: tokens.fontSizeBase200,
@@ -82,50 +87,85 @@ const useStyles = makeStyles({
   content: {
     flex: 1,
     overflowY: 'auto',
-    padding: tokens.spacingVerticalM,
+    padding: tokens.spacingVerticalL,
   },
-  featureIcon: {
-    width: '36px',
-    height: '36px',
+  sectionTitle: {
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground3,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.5px',
+    marginBottom: tokens.spacingVerticalM,
+    display: 'block',
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: tokens.spacingHorizontalS,
+  },
+  card: {
+    display: 'flex',
+    gap: tokens.spacingHorizontalS,
+    padding: tokens.spacingVerticalS,
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: tokens.colorNeutralBackground2,
+    alignItems: 'flex-start',
+  },
+  cardIcon: {
+    width: '28px',
+    height: '28px',
     borderRadius: tokens.borderRadiusCircular,
-    backgroundColor: tokens.colorNeutralBackground3,
+    backgroundColor: tokens.colorNeutralBackground4,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    color: tokens.colorNeutralForeground2,
+    color: tokens.colorBrandForeground1,
+    marginTop: '2px',
+    '> svg': {
+      width: '16px',
+      height: '16px',
+    },
   },
-  featureHeader: {
+  cardBody: {
     display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
+    flexDirection: 'column',
+    gap: '2px',
+    minWidth: 0,
   },
-  featureContent: {
+  cardTitle: {
     fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2,
-    lineHeight: tokens.lineHeightBase300,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground1,
+    lineHeight: tokens.lineHeightBase200,
+  },
+  cardContent: {
+    fontSize: tokens.fontSizeBase100,
+    color: tokens.colorNeutralForeground3,
+    lineHeight: tokens.lineHeightBase200,
   },
   footer: {
     padding: tokens.spacingVerticalM,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
     backgroundColor: tokens.colorNeutralBackground2,
+    flexShrink: 0,
   },
   footerContent: {
     display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  footerLeft: {
+    display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
+    gap: '2px',
   },
   footerRow: {
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalXS,
-    fontSize: tokens.fontSizeBase300,
-    color: tokens.colorNeutralForeground2,
-  },
-  footerActions: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    marginTop: tokens.spacingVerticalM,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
   },
 });
 
@@ -140,41 +180,16 @@ export function DataLineageHelpPanel({ workloadClient }: DataLineageHelpPanelPro
   };
 
   const features = [
-    {
-      icon: <ChartMultiple24Regular />,
-      title: t('Help_Visualize_Title'),
-      content: t('Help_Visualize_Content'),
-    },
-    {
-      icon: <ArrowMove24Regular />,
-      title: t('Help_Navigate_Title'),
-      content: t('Help_Navigate_Content'),
-    },
-    {
-      icon: <Search24Regular />,
-      title: t('Help_Search_Title'),
-      content: t('Help_Search_Content'),
-    },
-    {
-      icon: <Filter24Regular />,
-      title: t('Help_Filter_Title'),
-      content: t('Help_Filter_Content'),
-    },
-    {
-      icon: <ArrowRight24Regular />,
-      title: t('Help_Trace_Title'),
-      content: t('Help_Trace_Content'),
-    },
-    {
-      icon: <Settings24Regular />,
-      title: t('Help_Config_Title'),
-      content: t('Help_Config_Content'),
-    },
-    {
-      icon: <PlugConnected24Regular />,
-      title: t('Help_DataSource_Title'),
-      content: t('Help_DataSource_Content'),
-    },
+    { icon: <ChartMultiple24Regular />, title: t('Help_Visualize_Title'), content: t('Help_Visualize_Content') },
+    { icon: <ArrowMove24Regular />, title: t('Help_Navigate_Title'), content: t('Help_Navigate_Content') },
+    { icon: <Search24Regular />, title: t('Help_Search_Title'), content: t('Help_Search_Content') },
+    { icon: <Filter24Regular />, title: t('Help_Filter_Title'), content: t('Help_Filter_Content') },
+    { icon: <ArrowRight24Regular />, title: t('Help_Trace_Title'), content: t('Help_Trace_Content') },
+    { icon: <Settings24Regular />, title: t('Help_Config_Title'), content: t('Help_Config_Content') },
+    { icon: <PlugConnected24Regular />, title: t('Help_DataSource_Title'), content: t('Help_DataSource_Content') },
+    { icon: <ArrowDownload24Regular />, title: t('Help_Export_Title'), content: t('Help_Export_Content') },
+    { icon: <DataTreemap24Regular />, title: t('Help_Analysis_Title'), content: t('Help_Analysis_Content') },
+    { icon: <Code24Regular />, title: t('Help_Developer_Title'), content: t('Help_Developer_Content') },
   ];
 
   return (
@@ -186,9 +201,10 @@ export function DataLineageHelpPanel({ workloadClient }: DataLineageHelpPanelPro
             <div className={styles.logoIcon}>
               <ChartMultiple24Regular />
             </div>
-            <Text className={styles.title}>
-              {t('Help_Title')}
-            </Text>
+            <div className={styles.headerText}>
+              <Text className={styles.title}>{t('Help_Title')}</Text>
+              <Text className={styles.subtitle}>{t('Help_Subtitle')}</Text>
+            </div>
           </div>
           <Tooltip content={t('Close')} relationship="label">
             <Button
@@ -199,65 +215,42 @@ export function DataLineageHelpPanel({ workloadClient }: DataLineageHelpPanelPro
             />
           </Tooltip>
         </div>
-        <Text className={styles.subtitle}>
-          {t('Help_Subtitle')}
-        </Text>
       </div>
 
-      {/* Content - Feature Accordion */}
+      {/* Content */}
       <div className={styles.content}>
-        <Accordion multiple collapsible defaultOpenItems={['visualize']}>
+        <Text className={styles.sectionTitle}>{t('Help_Features')}</Text>
+        <div className={styles.grid}>
           {features.map((feature, index) => (
-            <AccordionItem key={index} value={feature.title.toLowerCase().replace(/\s+/g, '-')}>
-              <AccordionHeader>
-                <div className={styles.featureHeader}>
-                  <div className={styles.featureIcon}>{feature.icon}</div>
-                  <Text weight="semibold">{feature.title}</Text>
-                </div>
-              </AccordionHeader>
-              <AccordionPanel>
-                <Text className={styles.featureContent}>{feature.content}</Text>
-              </AccordionPanel>
-            </AccordionItem>
-          ))}
-
-          {/* Developer Section */}
-          <AccordionItem value="developer">
-            <AccordionHeader>
-              <div className={styles.featureHeader}>
-                <div className={styles.featureIcon}>
-                  <Code24Regular />
-                </div>
-                <Text weight="semibold">{t('Help_Developer_Title')}</Text>
+            <div key={index} className={styles.card}>
+              <div className={styles.cardIcon}>{feature.icon}</div>
+              <div className={styles.cardBody}>
+                <Text className={styles.cardTitle}>{feature.title}</Text>
+                <Text className={styles.cardContent}>{feature.content}</Text>
               </div>
-            </AccordionHeader>
-            <AccordionPanel>
-              <Text className={styles.featureContent}>
-                {t('Help_Developer_Content')}
-              </Text>
-            </AccordionPanel>
-          </AccordionItem>
-        </Accordion>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Footer */}
       <div className={styles.footer}>
         <div className={styles.footerContent}>
-          <div className={styles.footerRow}>
-            <Text>{t('Help_CreatedBy')}</Text>
-            <Link
-              href="https://at.linkedin.com/in/christian-wagner-11aa8614b"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Christian Wagner
-            </Link>
+          <div className={styles.footerLeft}>
+            <div className={styles.footerRow}>
+              <Text>{t('Help_CreatedBy')}</Text>
+              <Link
+                href="https://at.linkedin.com/in/christian-wagner-11aa8614b"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Christian Wagner
+              </Link>
+            </div>
+            <Text size={100} style={{ color: tokens.colorNeutralForeground4 }}>
+              {t('Help_BuiltWith')} Claude Code
+            </Text>
           </div>
-          <Text size={100} style={{ color: tokens.colorNeutralForeground4 }}>
-            {t('Help_BuiltWith')} Claude Code
-          </Text>
-        </div>
-        <div className={styles.footerActions}>
           <Button appearance="primary" onClick={handleClose}>
             {t('Help_GotIt')}
           </Button>

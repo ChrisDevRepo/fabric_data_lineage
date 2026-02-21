@@ -1,5 +1,4 @@
 import React, { ReactNode } from "react";
-import { Stack, IStackTokens } from "@fluentui/react";
 import { Text, Button } from "@fluentui/react-components";
 import { ItemEditorDefaultView } from "./ItemEditorDefaultView";
 import "./ItemEditor.scss"
@@ -112,41 +111,34 @@ export function ItemEditorEmptyView({
   maxWidth = 600
 }: ItemEditorEmptyViewProps) {
   
-  // Stack tokens for consistent spacing using Fabric design tokens
-  const containerTokens: IStackTokens = { childrenGap: 24 };
-  const headerTokens: IStackTokens = { childrenGap: 8 };
-
   // Build the empty state content
   const emptyStateContent = (
-    <Stack 
+    <div
       className={`item-editor-view-empty ${className}`.trim()}
-      horizontalAlign="center" 
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
       role="main"
       aria-label="Empty state"
     >
-      <Stack 
-        className="empty-state-content" 
-        tokens={containerTokens} 
-        horizontalAlign="center"
-        style={{ maxWidth: `${maxWidth}px` }}
+      <div
+        className="empty-state-content"
+        style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '24px', maxWidth: `${maxWidth}px` }}
       >
         {/* Illustration/Image Section */}
         {imageSrc && (
-          <Stack.Item>
+          <div>
             <img
               src={imageSrc}
               alt={imageAlt}
               className="empty-state-image"
               aria-hidden={imageAlt ? "false" : "true"}
             />
-          </Stack.Item>
+          </div>
         )}
 
         {/* Text Content Section */}
-        <Stack 
-          className="empty-state-text-container" 
-          tokens={headerTokens} 
-          horizontalAlign="center"
+        <div
+          className="empty-state-text-container"
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}
         >
           <div className="empty-state-header">
             <h2>{title}</h2>
@@ -154,34 +146,34 @@ export function ItemEditorEmptyView({
               {description}
             </Text>
           </div>
-        </Stack>
+        </div>
 
         {/* Tasks/Actions Section or Custom Content */}
         {customContent ? (
-          <Stack.Item>
+          <div>
             {customContent}
-          </Stack.Item>
+          </div>
         ) : tasks.length === 1 ? (
           // Single task - use button pattern
-          <Stack.Item>
+          <div>
             <Button
               appearance="primary"
               size="large"
               icon={tasks[0].icon && (
-                React.isValidElement(tasks[0].icon) 
-                  ? tasks[0].icon 
+                React.isValidElement(tasks[0].icon)
+                  ? tasks[0].icon
                   : (tasks[0].icon as { children: React.ReactElement })?.children
               )}
               onClick={tasks[0].onClick}
             >
               {tasks[0].label}
             </Button>
-          </Stack.Item>
+          </div>
         ) : tasks.length > 1 ? (
           // Multiple tasks - use tile card layout
           <div className="default-view-inner-container" role="list">
-            {tasks.map((task, index) => (
-              <div 
+            {tasks.map((task) => (
+              <div
                 key={task.id}
                 className="tile-card-body"
                 id={`${task.id}-tile-card`}
@@ -200,12 +192,12 @@ export function ItemEditorEmptyView({
                 {/* Icon section with green highlight background */}
                 <div className="tile-card-children">
                   {task.icon && (
-                    React.isValidElement(task.icon) 
-                      ? task.icon 
+                    React.isValidElement(task.icon)
+                      ? task.icon
                       : (task.icon as { children: React.ReactElement })?.children
                   )}
                 </div>
-                
+
                 {/* Content section */}
                 <div className="tile-card-content">
                   <div className="tile-card-title">
@@ -221,8 +213,8 @@ export function ItemEditorEmptyView({
             ))}
           </div>
         ) : null}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 
   // Use ItemEditorView with empty state in the center

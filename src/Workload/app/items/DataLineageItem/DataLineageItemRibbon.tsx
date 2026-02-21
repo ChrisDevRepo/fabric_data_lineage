@@ -21,11 +21,14 @@ import {
   QuestionCircle24Regular,
   SearchSquare24Regular,
   Database16Regular,
+  DataUsage24Regular,
 } from '@fluentui/react-icons';
 import {
   Dropdown,
+  Button,
   Option,
   Spinner,
+  Tooltip,
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
@@ -39,6 +42,7 @@ import {
 import { ExportDialog } from './ExportDialog';
 import type { ExportSettings } from './exportUtils';
 import { VwSource } from './LineageService';
+import type { AnalysisType } from './graphAnalysis';
 
 const useStyles = makeStyles({
   databaseDropdownContainer: {
@@ -62,7 +66,7 @@ const useStyles = makeStyles({
   databaseLabel: {
     display: 'flex',
     alignItems: 'center',
-    gap: '4px',
+    gap: tokens.spacingHorizontalXS,
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase200,
     whiteSpace: 'nowrap',
@@ -93,6 +97,8 @@ interface DataLineageItemRibbonProps {
   isLoadingSources?: boolean;
   // Offline mode (demo mode or no GraphQL endpoint)
   isOfflineMode?: boolean;
+  // Analysis callback
+  onAnalysis?: (type: AnalysisType) => void;
 }
 
 export function DataLineageItemRibbon({
@@ -111,6 +117,7 @@ export function DataLineageItemRibbon({
   onDatabaseChange,
   isLoadingSources = false,
   isOfflineMode = false,
+  onAnalysis,
 }: DataLineageItemRibbonProps) {
   const { t } = useTranslation();
   const styles = useStyles();
@@ -224,10 +231,24 @@ export function DataLineageItemRibbon({
       {/* Database dropdown positioned in the ribbon header area */}
       <div className="data-lineage-ribbon-database">
         {renderDatabaseDropdown()}
-        {/* Export dialog - only shown in graph view */}
-        {isGraphView && onExportImage && (
+        {/* Graph view extra actions: Analyze + Export */}
+        {isGraphView && (
           <div className={styles.extraActionsContainer}>
-            <ExportDialog onExport={onExportImage} />
+            {onAnalysis && (
+              <Tooltip content={t('AnalyzeTooltip')} relationship="label">
+                <Button
+                  appearance="subtle"
+                  icon={<DataUsage24Regular />}
+                  size="small"
+                  onClick={() => onAnalysis('hubs')}
+                >
+                  {t('Analyze')}
+                </Button>
+              </Tooltip>
+            )}
+            {onExportImage && (
+              <ExportDialog onExport={onExportImage} />
+            )}
           </div>
         )}
       </div>

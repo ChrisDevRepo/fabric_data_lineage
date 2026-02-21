@@ -4,7 +4,7 @@
     "displayName": "Workload_Display_Name",
     "fullDisplayName": "Workload_Full_Display_Name",
     "description": "Workload_Description",
-    "favicon": "assets/images/Workload_Icon.png",
+    "favicon": "assets/images/Workload_Favicon.png",
     "icon": {
       "name": "assets/images/Workload_Icon.png"
     },
@@ -62,7 +62,7 @@
       "slideMedia": [
         {
           "mediaType": 1,
-          "source": "https://youtube.com/embed/uZAk9PqHwJc"
+          "source": "https://youtube.com/embed/hE5UCSByBo0"
         },
         {
           "mediaType": 0,

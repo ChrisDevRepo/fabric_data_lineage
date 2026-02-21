@@ -18,8 +18,9 @@ import {
   Copy24Regular,
   DocumentSearch24Regular,
   Code24Regular,
+  ArrowClockwise24Regular,
 } from '@fluentui/react-icons';
-import { DDLViewer } from './DDLViewer';
+import { DDLViewer, DDLEmptyReason } from './DDLViewer';
 import { useDdlLoader } from './useDdlLoader';
 import { LineageService } from './LineageService';
 
@@ -43,18 +44,27 @@ export interface DDLViewerPanelProps {
 
 export function DDLViewerPanel({ node, isOpen, onClose, service, sourceId, isDemo = false }: DDLViewerPanelProps) {
   const editorRef = useRef<any>(null);
-  const { ddlText, isLoading, error, loadDdl, retry, clear } = useDdlLoader(service);
+  const { ddlText, isLoading, error, wasAttempted, loadDdl, retry, clear } = useDdlLoader(service);
+
+  // Derive empty state reason for DDLViewer
+  const emptyReason: DDLEmptyReason =
+    !node ? 'idle'
+    : node.objectType === 'Table' ? 'table'
+    : wasAttempted && !isLoading && !ddlText && !error ? 'not-found'
+    : 'idle';
 
   // Load DDL when node changes
   useEffect(() => {
     if (isOpen && node && service) {
-      loadDdl(node.objectId, sourceId);
+      // Guard: never query without a sourceId — would return wrong/no results
+      if (!isDemo && sourceId === undefined) return;
+      loadDdl(node.objectId, sourceId as number);
     }
     // Clear state when panel closes
     if (!isOpen) {
       clear();
     }
-  }, [isOpen, node?.objectId, sourceId, service, loadDdl, clear]);
+  }, [isOpen, node?.objectId, sourceId, service, loadDdl, clear, isDemo]);
 
   // Store editor reference when DDLViewer mounts Monaco
   const handleEditorReady = useCallback((editor: any) => {
@@ -99,6 +109,16 @@ export function DDLViewerPanel({ node, isOpen, onClose, service, sourceId, isDem
           </div>
         </div>
         <div className="ddl-viewer-panel__actions">
+          {error && (
+            <Tooltip content="Retry" relationship="label">
+              <Button
+                appearance="subtle"
+                icon={<ArrowClockwise24Regular />}
+                onClick={retry}
+                aria-label="Retry"
+              />
+            </Tooltip>
+          )}
           {ddlText && (
             <>
               <Tooltip content="Search (Ctrl+F)" relationship="label">
@@ -132,18 +152,7 @@ export function DDLViewerPanel({ node, isOpen, onClose, service, sourceId, isDem
 
       {/* Content */}
       <div className="ddl-viewer-panel__content">
-        {!node ? (
-          // No node selected - panel-specific message
-          <div className="ddl-viewer-panel__empty">
-            <Code24Regular style={{ fontSize: 48, color: tokens.colorNeutralForeground4 }} />
-            <Text size={400} style={{ color: tokens.colorNeutralForeground2 }}>
-              No object selected
-            </Text>
-            <Text size={300} style={{ color: tokens.colorNeutralForeground3 }}>
-              Right-click a node and select "View DDL" to see its definition
-            </Text>
-          </div>
-        ) : isDemo ? (
+        {isDemo ? (
           // Demo mode - DDL not available
           <div className="ddl-viewer-panel__empty">
             <Code24Regular style={{ fontSize: 48, color: tokens.colorNeutralForeground4 }} />
@@ -155,15 +164,15 @@ export function DDLViewerPanel({ node, isOpen, onClose, service, sourceId, isDem
             </Text>
           </div>
         ) : (
-          // Use shared DDLViewer for loading/error/empty/editor states
+          // DDLViewer handles all states: idle / loading / table / not-found / error-in-Monaco / editor
           <DDLViewer
             ddlText={ddlText}
-            objectName={node.name}
-            objectType={node.objectType}
-            schemaName={node.schema}
+            objectName={node?.name}
+            objectType={node?.objectType}
+            schemaName={node?.schema}
             isLoading={isLoading}
             error={error}
-            onRetry={retry}
+            emptyReason={emptyReason}
             showHeader={false}
             onEditorReady={handleEditorReady}
           />

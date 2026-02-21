@@ -18,7 +18,6 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 ### Visual Encoding
 
 - **Schema Colors** - Automatic coloring by schema
-- **Data Model Icons** - Diamond (Dim), Square (Fact), Circle (Other)
 - **External Objects** - Dashed border, link badge
 - **Legend** - Collapsible schema color legend
 
@@ -35,9 +34,10 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 
 | Action | Effect |
 |--------|--------|
-| Click | Highlight node + neighbors |
+| Click | Highlight node + neighbors; update DDL panel and info bar if open |
 | Double-click | Quick trace (uses default levels from Settings) |
-| Right-click | Context menu: Trace, View SQL |
+| Right-click node | Context menu: Trace, Find Path, View SQL, View Details, Copy Qualified Name |
+| Right-click header | Schema (left) · ↑ in / ↓ out degree (right) |
 | Background click | Reset highlighting |
 
 ## Trace Mode
@@ -46,6 +46,7 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 |--------|-------------|
 | Double-click | Quick trace (uses default levels from Settings) |
 | Right-click > Trace | Configure depth (0-99 or All) |
+| Right-click > Find Path | Select source node, then pick target to show shortest path |
 
 ## Filtering
 
@@ -72,9 +73,9 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 
 | Tab | Options |
 |-----|---------|
-| Connection | Demo Mode toggle, GraphQL endpoint, Test Connection |
+| Connection | Demo Mode toggle, GraphQL endpoint, Test Connection, Clear Cache |
 | Data Model | Classification types/patterns, Exclude patterns |
-| Preferences | Layout direction, Minimap, Controls visibility, Edge type, Remember Filters, Default trace levels |
+| Preferences | Layout direction (LR/TB), Minimap, Controls visibility, Edge type, Trace edge animation, Click edge animation, Rank separation, Node separation, Remember Filters, Default trace levels (upstream/downstream), Analysis thresholds (Hub min. degree, Island max. size, Chain min. nodes) |
 
 ## Ribbon Actions
 
@@ -86,9 +87,41 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 | Fit View | Auto-fit viewport |
 | Expand | Toggle fullscreen mode |
 | Detail Search | Full-text DDL search |
-| Export | Save graph as image |
+| Analyze | Button — opens Analysis sidebar (Hubs); switch type via tabs inside sidebar |
+| Export | Save graph as image (PNG, JPEG, Draw.io) |
 | Help | Open help panel |
 | Database | Switch active source |
+
+## Graph Analysis
+
+Access via ribbon **Analyze** button (opens Hubs by default). Switch to Islands, Orphans, Longest Path or Cycles using the tab strip at the top of the Analysis Sidebar.
+
+| Type | Algorithm | Description |
+|------|-----------|-------------|
+| **Islands** | Connected components | Small disconnected subgraphs (≤ island max. size) |
+| **Hubs** | Degree | High-degree nodes (≥ hub min. degree) |
+| **Orphans** | Degree = 0 | Isolated nodes with no connections |
+| **Longest Path** | BFS from sources | Deepest dependency chains (≥ chain min. nodes) |
+| **Cycles** | Strongly-connected components | Circular dependencies |
+
+Thresholds are configurable in **Settings → Preferences → Analysis Thresholds**.
+
+## Export
+
+| Format | Options |
+|--------|---------|
+| **PNG** | Optional legend, high-resolution (2x) |
+| **JPEG** | Optional legend, high-resolution (2x) |
+| **Draw.io** | Schema colors + legend auto-included, editable in draw.io / Diagrams.net |
+
+## Node Info Bar
+
+Click "View Details" from the context menu to show a footer bar with:
+
+- Node qualified name (`[schema].[name]`)
+- In-degree / out-degree counts (clickable to list neighbors)
+- Object type abbreviation and data model classification
+- Persists until explicitly closed via X button
 
 ## Troubleshooting
 

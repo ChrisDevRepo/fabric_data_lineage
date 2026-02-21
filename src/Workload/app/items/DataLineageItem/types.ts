@@ -24,7 +24,7 @@ export const REF_TYPE_MAP: Record<number, ExternalRefType> = {
 /** All external reference types for filter defaults */
 export const ALL_EXTERNAL_TYPES: ExternalRefType[] = ['FILE', 'OTHER_DB', 'LINK'];
 
-export interface DataNode {
+export type DataNode = {
   id: string;
   name: string;
   schema: string;
@@ -42,7 +42,7 @@ export interface DataNode {
   is_external?: boolean;
   /** Full path/URL for external objects (from ref_name column) */
   ref_name?: string;
-}
+};
 
 export interface TraceConfig {
   startNodeId: string | null;

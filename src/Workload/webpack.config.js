@@ -29,7 +29,6 @@ module.exports = {
             "process.env.ITEM_NAMES": JSON.stringify(process.env.ITEM_NAMES),
             "process.env.WORKLOAD_VERSION": JSON.stringify(process.env.WORKLOAD_VERSION),
             "process.env.LOG_LEVEL": JSON.stringify(process.env.LOG_LEVEL),
-            "process.env.ENABLE_PLAYGROUND": JSON.stringify(process.env.ENABLE_PLAYGROUND || 'false'),
         }),
         new Webpack.ProvidePlugin({
             process: 'process/browser.js',
@@ -47,6 +46,10 @@ module.exports = {
                 {
                     from: './app/web.config',
                     to: './web.config',
+                    transform(content) {
+                        // Strip localhost from CSP in production builds
+                        return content.toString().replace(/ http:\/\/localhost:\d+;?/g, '');
+                    },
                 },
             ]
         }),

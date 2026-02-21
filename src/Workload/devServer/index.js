@@ -15,15 +15,7 @@ function registerDevServerApis(app) {
 }
 
 function registerDevServerComponents() {
-  console.log("*********************************************************************");
-  console.log('***                Mounting Dev Server Components                ***');
-
-  // Log playground availability
-  console.log('\x1b[32m🎮 Following playgrounds are enabled in development mode:\x1b[0m'); // Green
-  const workloadName = process.env.WORKLOAD_NAME || 'unknown-workload';
-  console.log(`\x1b[32m🌐 Client-SDK Playground:\x1b[0m \x1b[34mhttps://app.fabric.microsoft.com/workloads/${workloadName}/playground-client-sdk\x1b[0m`); // Blue
-  console.log(`\x1b[32m🌐 Data Playground:\x1b[0m \x1b[34mhttps://app.fabric.microsoft.com/workloads/${workloadName}/playground-data\x1b[0m`); // Blue
-  console.log("*********************************************************************");
+  // Placeholder for future dev server components
 }
 
 module.exports = {

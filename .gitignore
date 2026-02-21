@@ -42,6 +42,7 @@ test-results/
 # Temp
 *.tmp
 tmp/
+temp/
 
 # Setup internals
 setup/Deploy_DataLineage_Test.ipynb

@@ -137,6 +137,7 @@ export function TraceControls({
               </div>
             </Tooltip>
           </div>
+
         </div>
       </MessageBarBody>
 
@@ -199,3 +200,49 @@ export function TraceActiveBanner({
     </MessageBar>
   );
 }
+
+/**
+ * Analysis Active Banner - shown when analysis results filter the graph
+ */
+interface AnalysisActiveBannerProps {
+  analysisType: string;
+  groupLabel: string | null;
+  filteredCount: number;
+  totalCount: number;
+  onExit: () => void;
+}
+
+export function AnalysisActiveBanner({
+  analysisType,
+  groupLabel,
+  filteredCount,
+  totalCount,
+  onExit,
+}: AnalysisActiveBannerProps) {
+  return (
+    <MessageBar
+      intent="warning"
+      className="analysis-active-banner"
+    >
+      <MessageBarBody>
+        <MessageBarTitle>{analysisType}</MessageBarTitle>
+        <Text size={200}>
+          {groupLabel ? (
+            <>Showing <strong>{filteredCount}</strong> of {totalCount} objects — {groupLabel}</>
+          ) : (
+            <>Showing all <strong>{filteredCount}</strong> matching objects of {totalCount} total</>
+          )}
+        </Text>
+      </MessageBarBody>
+      <MessageBarActions containerAction={
+        <Button
+          appearance="transparent"
+          icon={<Dismiss24Regular />}
+          onClick={onExit}
+          aria-label="Exit analysis mode"
+        />
+      } />
+    </MessageBar>
+  );
+}
+

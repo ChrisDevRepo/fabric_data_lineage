@@ -32,9 +32,9 @@ Your Fabric tenant admin must complete these steps:
 
 3. **Upload the workload package**
    Admin Portal → Workloads → Upload workload
-   Download: [`release/Org.DataLineage.1.3.3.nupkg`](../release/Org.DataLineage.1.3.3.nupkg)
+   Download: [`release/Org.DataLineage.1.4.0.nupkg`](../release/Org.DataLineage.1.4.0.nupkg)
 
-   > **v1.3.3** - Package now included in repo for easy demo setup
+   > **v1.4.0** - Package included in repo for easy demo setup
 
 ### User Setup (in Fabric)
 

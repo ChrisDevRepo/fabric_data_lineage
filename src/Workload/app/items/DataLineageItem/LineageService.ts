@@ -42,7 +42,7 @@ export enum ConnectionPhase {
 /**
  * Human-readable messages for each connection phase
  */
-export const CONNECTION_PHASE_MESSAGES: Record<ConnectionPhase, string> = {
+const CONNECTION_PHASE_MESSAGES: Record<ConnectionPhase, string> = {
   [ConnectionPhase.Idle]: 'Ready',
   [ConnectionPhase.Connecting]: 'Connecting to Fabric...',
   [ConnectionPhase.Authenticating]: 'Authenticating...',
@@ -55,7 +55,7 @@ export const CONNECTION_PHASE_MESSAGES: Record<ConnectionPhase, string> = {
 /**
  * Progress callback for connection status updates
  */
-export type ConnectionProgressCallback = (
+type ConnectionProgressCallback = (
   phase: ConnectionPhase,
   message: string,
   attempt?: number,
@@ -83,13 +83,16 @@ export const DEFAULT_RETRY_CONFIG: RetryConfig = {
 // Default GraphQL endpoint - empty for production (users must configure per-item)
 export const DEFAULT_GRAPHQL_ENDPOINT = '';
 
+/** Fabric GraphQL default page size is 100. Set high to fetch all lineage objects in one request. API max: 100,000 */
+const GRAPHQL_PAGE_SIZE = 10_000;
+
 // GraphQL response types
-export interface GraphQLResponse<T> {
+interface GraphQLResponse<T> {
   data?: T;
   errors?: GraphQLError[];
 }
 
-export interface GraphQLError {
+interface GraphQLError {
   message: string;
   locations?: { line: number; column: number }[];
   path?: string[];
@@ -105,7 +108,7 @@ export interface VwSource {
   created_at: string;
 }
 
-export interface VwObject {
+interface VwObject {
   source_id: number;
   object_id: number;
   schema_name: string;
@@ -117,13 +120,13 @@ export interface VwObject {
   ref_name: string | null;
 }
 
-export interface VwDefinition {
+interface VwDefinition {
   source_id: number;
   object_id: number;
   definition: string | null;
 }
 
-export interface VwLineageEdge {
+interface VwLineageEdge {
   source_id: number;
   source_object_id: number;
   target_object_id: number;
@@ -142,7 +145,7 @@ export interface SearchResult {
 }
 
 // Connection test result
-export interface ConnectionTestResult {
+interface ConnectionTestResult {
   success: boolean;
   message: string;
   sourceCount?: number;
@@ -537,7 +540,7 @@ export class LineageService {
    * Build query for objects (internal helper)
    */
   private buildObjectsQuery(sourceId?: number): string {
-    const filterParts: string[] = ['first: 10000'];
+    const filterParts: string[] = [`first: ${GRAPHQL_PAGE_SIZE}`];
     if (sourceId) {
       filterParts.push(`filter: { source_id: { eq: ${sourceId} } }`);
     }
@@ -563,7 +566,7 @@ export class LineageService {
    * Build query for definitions (internal helper)
    */
   private buildDefinitionsQuery(sourceId?: number): string {
-    const filterParts: string[] = ['first: 10000'];
+    const filterParts: string[] = [`first: ${GRAPHQL_PAGE_SIZE}`];
     if (sourceId) {
       filterParts.push(`filter: { source_id: { eq: ${sourceId} } }`);
     }
@@ -585,7 +588,7 @@ export class LineageService {
    * Build query for edges (internal helper)
    */
   private buildEdgesQuery(sourceId?: number): string {
-    const filterParts: string[] = ['first: 10000'];
+    const filterParts: string[] = [`first: ${GRAPHQL_PAGE_SIZE}`];
     if (sourceId) {
       filterParts.push(`filter: { source_id: { eq: ${sourceId} } }`);
     }
@@ -871,34 +874,20 @@ export class LineageService {
    * @param sourceId - Optional source database ID
    * @returns DDL text or null if not found
    */
-  async getDdlForObject(objectId: number, sourceId?: number): Promise<string | null> {
-    // Use getDefinitions to fetch single object's DDL
-    // Build query dynamically - only include source_id filter if provided
-    // (passing null to eq filter means "WHERE source_id IS NULL" which matches nothing)
-    const query = sourceId !== undefined
-      ? `
-        query GetDdlForObject($object_id: Int!, $source_id: Int!) {
-          vw_definitions(filter: { object_id: { eq: $object_id }, source_id: { eq: $source_id } }, first: 1) {
-            items {
-              definition
-            }
+  async getDdlForObject(objectId: number, sourceId: number): Promise<string | null> {
+    // sourceId is required - the graph only loads data for the active source,
+    // so DDL must always be fetched from the same source the node belongs to.
+    const query = `
+      query GetDdlForObject($object_id: Int!, $source_id: Int!) {
+        vw_definitions(filter: { object_id: { eq: $object_id }, source_id: { eq: $source_id } }, first: 1) {
+          items {
+            definition
           }
         }
-      `
-      : `
-        query GetDdlForObject($object_id: Int!) {
-          vw_definitions(filter: { object_id: { eq: $object_id } }, first: 1) {
-            items {
-              definition
-            }
-          }
-        }
-      `;
+      }
+    `;
 
-    const variables: Record<string, number> = { object_id: objectId };
-    if (sourceId !== undefined) {
-      variables.source_id = sourceId;
-    }
+    const variables: Record<string, number> = { object_id: objectId, source_id: sourceId };
 
     const result = await this.executeQuery<{
       vw_definitions: { items: Array<{ definition: string | null }> };

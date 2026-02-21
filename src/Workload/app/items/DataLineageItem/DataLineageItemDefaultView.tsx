@@ -2,8 +2,7 @@
  * DataLineageItem Default View
  *
  * Main visualization using ReactFlow with Dagre layout.
- * Toolbar has been moved to the Fabric Ribbon (per UX guidelines).
- * This component now receives filters from the editor.
+ * Filters live here (not in Editor) to avoid flickering on re-mount.
  *
  * Node Interactions:
  * - Single click: Highlight node + neighbors, dim others (visual only)
@@ -12,14 +11,15 @@
  * - Click background: Reset highlighting, close context menu
  *
  * Layout Configuration:
- * - Dagre: nodesep=80, ranksep=120 (spacing for edge visibility)
- * - Node width: 140-180px (90th percentile of name lengths, truncate with ellipsis)
+ * - Dagre: nodesep=80, ranksep=180 (default; user-configurable in Settings)
+ * - Node width: 200px (uniform for all nodes)
  */
 
 import React, { useMemo, useCallback, useState, useEffect, useRef } from 'react';
-import ReactFlow, {
-  Node,
-  Edge,
+import {
+  ReactFlow,
+  type Node,
+  type Edge,
   Controls,
   MiniMap,
   useNodesState,
@@ -27,21 +27,9 @@ import ReactFlow, {
   useReactFlow,
   ReactFlowProvider,
   MarkerType,
-} from 'reactflow';
+} from '@xyflow/react';
 import dagre from 'dagre';
-import 'reactflow/dist/style.css';
-
-// Suppress ResizeObserver loop error - this is a known benign issue with ReactFlow
-// See: https://github.com/xyflow/xyflow/issues/3076
-if (typeof window !== 'undefined') {
-  const resizeObserverErr = window.onerror;
-  window.onerror = (message, ...args) => {
-    if (typeof message === 'string' && message.includes('ResizeObserver loop')) {
-      return true; // Suppress the error
-    }
-    return resizeObserverErr ? resizeObserverErr(message, ...args) : false;
-  };
-}
+import '@xyflow/react/dist/style.css';
 
 import {
   MessageBar,
@@ -52,24 +40,29 @@ import {
 } from '@fluentui/react-components';
 import { DataNode, ObjectType, ExternalRefType } from './types';
 import { LineageNode } from './LineageNode';
+import Graph from 'graphology';
 import { useGraphology } from './useGraphology';
 import { useLineageFilters } from './useLineageFilters';
 import { useInteractiveTrace } from './useInteractiveTrace';
 import { LineageLegend, getSchemaColor } from './LineageLegend';
 import { LineageToolbar } from './LineageToolbar';
-import { TraceControls, TraceActiveBanner } from './TraceControls';
+import { TraceControls, TraceActiveBanner, AnalysisActiveBanner } from './TraceControls';
 import { NodeContextMenu } from './NodeContextMenu';
 import { DDLViewerPanel, DDLViewerNode } from './DDLViewerPanel';
 import { exportGraphToImage, ExportSettings } from './exportUtils';
 import { LineageService } from './LineageService';
+import { AnalysisSidebar, ANALYSIS_TITLES } from './AnalysisSidebar';
+import { runAnalysis, DEFAULT_ANALYSIS_CONFIG } from './graphAnalysis';
+import type { AnalysisType, AnalysisMode, AnalysisGroup, AnalysisConfig } from './graphAnalysis';
 import {
   DataModelTypeRule,
-  DataModelIcon,
   EdgeType,
   DEFAULT_DATA_MODEL_TYPES,
   classifyObject,
 } from './DataLineageItemDefinition';
 import { getThemeColors, ThemeModeOverride } from './useReactFlowTheme';
+import { NodeInfoBar } from './NodeInfoBar';
+import { PathFinderBar } from './PathFinderBar';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import './DataLineageItem.scss';
 
@@ -82,10 +75,21 @@ interface ContextMenuState {
   nodeName: string;
   schemaName: string;
   objectType: string;
+  dataModelType?: string;
   hasSql: boolean;
 }
 
-// Custom node types
+// Merged analysis state — three conceptual pieces in one atomic update.
+// Prevents interleaved partial renders when activating/switching analysis groups.
+interface LocalAnalysis { mode: AnalysisMode; filterNodeIds: Set<string> | null }
+
+// Stable empty set — MUST be module-level constant, not inline `new Set()`.
+// An inline `?? new Set()` creates a new reference every render, which cascades
+// through useMemo deps (displayNodes → layoutedNodes → useEffect → setNodes)
+// causing an infinite render loop that prevents node measurement → NaN edges.
+const EMPTY_STRING_SET = new Set<string>();
+
+// Custom node types - typed for @xyflow/react v12
 const nodeTypes = {
   lineageNode: LineageNode,
 };
@@ -112,6 +116,10 @@ export interface DataLineageItemDefaultViewProps {
     showMinimap?: boolean;
     showControls?: boolean;
     edgeType?: EdgeType;
+    edgeAnimationTrace?: boolean;
+    edgeAnimationHighlight?: boolean;
+    rankSeparation?: number;
+    nodeSeparation?: number;
     hideIsolated?: boolean;
     focusSchema?: string | null;
     selectedSchemas?: string[];
@@ -120,6 +128,7 @@ export interface DataLineageItemDefaultViewProps {
     selectedExternalTypes?: ExternalRefType[];
     defaultUpstreamLevels?: number;
     defaultDownstreamLevels?: number;
+    analysisConfig?: AnalysisConfig;
   };
   /** Data model type classification rules */
   dataModelTypes?: DataModelTypeRule[];
@@ -140,6 +149,7 @@ export interface GraphControls {
   fitView: () => void;
   focusNode: (nodeId: string) => void;
   exportToImage: (settings: ExportSettings) => void;
+  startAnalysis: (type: AnalysisType) => void;
 }
 
 // Layout cache for large datasets (> 300 nodes)
@@ -148,27 +158,29 @@ const layoutCache = new Map<string, { positions: Map<string, { x: number; y: num
 const LAYOUT_CACHE_THRESHOLD = 300;
 const LAYOUT_CACHE_MAX_SIZE = 10;
 
-// Generate cache key from node IDs and layout direction
-const getLayoutCacheKey = (nodeIds: string[], direction: 'LR' | 'TB'): string => {
-  return `${direction}:${nodeIds.sort().join(',')}`;
+// Generate cache key from node IDs, layout direction, and spacing
+const getLayoutCacheKey = (nodeIds: string[], direction: 'LR' | 'TB', rankSep: number = 90, nodeSep: number = 45): string => {
+  return `${direction}:${rankSep}:${nodeSep}:${nodeIds.sort().join(',')}`;
 };
 
 // Dagre layout function with caching for large datasets
 const getLayoutedElements = (
   nodes: Node[],
   edges: Edge[],
-  direction: 'LR' | 'TB' = 'LR'
+  direction: 'LR' | 'TB' = 'LR',
+  rankSep: number = 90,
+  nodeSep: number = 45
 ): { nodes: Node[]; edges: Edge[] } => {
   if (nodes.length === 0) {
     return { nodes: [], edges };
   }
 
-  const nodeWidth = 160;
+  const nodeWidth = 200;
   const nodeHeight = 60;
 
   // Check cache for large datasets
   const nodeIds = nodes.map((n) => n.id);
-  const cacheKey = getLayoutCacheKey(nodeIds, direction);
+  const cacheKey = getLayoutCacheKey(nodeIds, direction, rankSep, nodeSep);
   const nodeIdSet = new Set(nodeIds);
 
   if (nodes.length > LAYOUT_CACHE_THRESHOLD && layoutCache.has(cacheKey)) {
@@ -179,6 +191,8 @@ const getLayoutedElements = (
       return {
         ...node,
         position: pos || { x: 0, y: 0 },
+        width: nodeWidth,
+        height: nodeHeight,
       };
     });
     // Filter edges to only include those with valid source and target nodes
@@ -194,8 +208,8 @@ const getLayoutedElements = (
 
   dagreGraph.setGraph({
     rankdir: direction,
-    nodesep: 80,
-    ranksep: 180,
+    nodesep: nodeSep,
+    ranksep: rankSep,
     marginx: 20,
     marginy: 20,
   });
@@ -226,6 +240,8 @@ const getLayoutedElements = (
     return {
       ...node,
       position: pos,
+      width: nodeWidth,
+      height: nodeHeight,
     };
   });
 
@@ -250,36 +266,10 @@ const getLayoutedElements = (
   return { nodes: layoutedNodes, edges: validEdges };
 };
 
-// Node width calculation constants
-const MIN_NODE_WIDTH = 140; // Minimum width in pixels
-const MAX_NODE_WIDTH = 180; // Maximum width in pixels (truncate beyond this)
-const CHAR_WIDTH = 8;       // Approximate width per character at fontSizeBase300
-const NODE_PADDING = 40;    // Horizontal padding (borders + internal spacing)
+// Fixed node width - uniform for all nodes
+const NODE_WIDTH = 200;
 
-/**
- * Calculate uniform node width based on 90th percentile of name lengths.
- * Using percentile instead of max avoids outliers (one very long name) from
- * stretching all nodes. The top 10% longest names get truncated with ellipsis.
- * This is calculated ONCE on initial load, not recalculated on filter changes.
- */
-function calculateNodeWidth(nodes: DataNode[]): number {
-  if (nodes.length === 0) return MIN_NODE_WIDTH;
-
-  // Get all name lengths and sort
-  const nameLengths = nodes.map(n => n.name.length).sort((a, b) => a - b);
-
-  // Calculate 90th percentile index (90% of names will fit without truncation)
-  const percentileIndex = Math.floor(nameLengths.length * 0.9);
-  const targetLength = nameLengths[Math.min(percentileIndex, nameLengths.length - 1)];
-
-  // Calculate required width: chars * char_width + padding
-  const requiredWidth = targetLength * CHAR_WIDTH + NODE_PADDING;
-
-  // Clamp between min and max
-  return Math.min(Math.max(requiredWidth, MIN_NODE_WIDTH), MAX_NODE_WIDTH);
-}
-
-// Options for trace highlighting and edge selection
+// Options for trace highlighting
 interface ConvertOptions {
   selectedNodeId?: string;
   tracedNodeIds?: Set<string>;
@@ -299,6 +289,8 @@ interface ConvertOptions {
   edgeType?: EdgeType;
   // Theme mode override
   themeMode?: ThemeModeOverride;
+  // Edge animation preferences
+  edgeAnimationTrace?: boolean;
 }
 
 // Convert DataNodes to ReactFlow nodes and edges
@@ -321,6 +313,7 @@ const convertToFlowElements = (
     dataModelTypes = DEFAULT_DATA_MODEL_TYPES,
     edgeType = 'bezier',
     themeMode = 'auto',
+    edgeAnimationTrace = true,
   } = options;
 
   // Get theme-aware colors for edges (respects themeMode override)
@@ -342,12 +335,13 @@ const convertToFlowElements = (
     const isTraced = tracedNodeIds?.has(dataNode.id) ?? false;
     const isTraceStart = dataNode.id === traceStartNodeId;
     const isEdgeHighlighted = edgeHighlightNodeIds?.has(dataNode.id) ?? false;
-    // Dim if trace is active and not traced, OR if edge highlight is active and not highlighted
+    // Dim if trace active and not traced, OR if edge highlight active and not highlighted
     const isDimmed = (hasTraceResults && !isTraced) || (hasEdgeHighlight && !isEdgeHighlighted);
 
-    // Classify the object based on data model type rules (only for local objects)
+    // Classify the object based on data model type rules.
+    // External objects get the configured default type ("Other") instead of undefined.
     const classifiedType = dataNode.is_external
-      ? { name: undefined as string | undefined, icon: undefined as DataModelIcon | undefined }
+      ? (dataModelTypes.find(t => t.isDefault) ?? { name: 'Other' as string | undefined })
       : classifyObject(dataNode.name, dataModelTypes);
 
     return {
@@ -365,7 +359,6 @@ const convertToFlowElements = (
         nodeWidth,
         // Data model classification (local objects only)
         dataModelType: classifiedType.name,
-        dataModelIcon: classifiedType.icon,
         // External object properties (passed through from dataNode)
         isExternal: dataNode.is_external ?? false,
         externalRefType: dataNode.external_ref_type,
@@ -399,7 +392,7 @@ const convertToFlowElements = (
           edgeSet.add(edgeId);
           const isTraced = tracedEdgeIds?.has(edgeId) ?? false;
           const isEdgeHighlighted = edgeHighlightEdgeIds?.has(edgeId) ?? false;
-          // Dim if trace is active and not traced, OR if edge highlight is active and not highlighted
+          // Dim if trace active and not traced, OR if edge highlight active and not highlighted
           const isDimmed = (hasTraceResults && !isTraced) || (hasEdgeHighlight && !isEdgeHighlighted);
 
           // Check if this edge is bidirectional (O(1) lookup)
@@ -417,23 +410,29 @@ const convertToFlowElements = (
           // Map edge type to ReactFlow type ('bezier' is 'default' in ReactFlow)
           const reactFlowEdgeType = edgeType === 'bezier' ? 'default' : edgeType;
 
+          // Keep marker size visually consistent regardless of stroke width.
+          // strokeWidth varies (0.9 normal, 2 traced) so we scale the marker inversely
+          // so the rendered arrow head stays the same perceived size across all modes.
+          const strokeWidth = isTraced ? 2 : 0.9;
+          const markerSize = Math.round(12 / strokeWidth * 10) / 10; // ~13 normal, ~6 traced
+
           const edge: Edge = {
             id: edgeId,
             source: dataNode.id,
             target: targetId,
             type: reactFlowEdgeType,
-            animated: isTraced,
+            animated: isTraced && edgeAnimationTrace,
             className: isTraced ? 'traced' : isDimmed ? 'dimmed' : '',
             markerEnd: {
               type: MarkerType.ArrowClosed,
               color: edgeColor,
-              width: 30,
-              height: 30,
+              width: markerSize,
+              height: markerSize,
             },
             style: {
               stroke: edgeColor,
-              strokeWidth: isTraced ? 1 : 0.25,
-              opacity: isDimmed ? 0.3 : 1,
+              strokeWidth,
+              opacity: isDimmed ? 0.2 : 0.55,
             },
             zIndex: isTraced ? 10 : isDimmed ? 0 : 1,
           };
@@ -443,8 +442,8 @@ const convertToFlowElements = (
             edge.markerStart = {
               type: MarkerType.Arrow, // Open arrow (not filled) for backward flow
               color: edgeColor,
-              width: 22,
-              height: 22,
+              width: Math.round(8 / strokeWidth * 10) / 10,
+              height: Math.round(8 / strokeWidth * 10) / 10,
             };
             edge.label = '⇄'; // Label appears on the edge line
             edge.labelStyle = {
@@ -487,10 +486,18 @@ function DataLineageGraphInner({
   const [ddlViewerNode, setDdlViewerNode] = useState<DDLViewerNode | null>(null);
   const reactFlowInstance = useReactFlow();
 
-  // Edge click highlight state
   const [edgeHighlightNodeIds, setEdgeHighlightNodeIds] = useState<Set<string>>(new Set());
   const [edgeHighlightEdgeIds, setEdgeHighlightEdgeIds] = useState<Set<string>>(new Set());
   const isEdgeHighlightActive = edgeHighlightNodeIds.size > 0;
+
+  // Node info bar state (footer showing details)
+  const [infoBarNode, setInfoBarNode] = useState<{
+    nodeId: string;
+    nodeName: string;
+    schemaName: string;
+    objectType: string;
+    dataModelType?: string;
+  } | null>(null);
 
   // Use provided data from GraphQL
   const allDataNodes = data;
@@ -523,37 +530,169 @@ function DataLineageGraphInner({
     startTraceImmediate,
     applyTrace,
     exitTraceMode,
+    isPathFindingMode,
+    pathSourceNode,
+    startPathFinding,
+    applyPath,
+    cancelPathFinding,
   } = trace;
+
+  // ============================================
+  // ANALYSIS STATE (mutually exclusive with trace)
+  // Mirrors trace pattern: dedicated filter state + graph filtering
+  // ============================================
+  // Single state — merges analysisMode + isAnalysisFilterApplied + analysisFilterNodeIds
+  // into one atomic setState so React never renders a half-updated analysis state.
+  const [analysis, setAnalysis] = useState<LocalAnalysis | null>(null);
+  // Compatibility aliases — derived at zero cost, no JSX changes needed below
+  const analysisMode = analysis?.mode ?? null;
+  const isAnalysisFilterApplied = analysis?.filterNodeIds != null;
+  const analysisFilterNodeIds = analysis?.filterNodeIds ?? EMPTY_STRING_SET;
+  const analysisConfig = initialPreferences?.analysisConfig ?? DEFAULT_ANALYSIS_CONFIG;
+
+  // Compute nodes for an analysis group (includes hub neighbors for context)
+  const computeAnalysisGroupNodes = useCallback((group: AnalysisGroup, type: AnalysisType): Set<string> => {
+    const nodeSet = new Set(group.nodeIds);
+    // For hubs, include 1-hop neighbors so connections are visible.
+    // Restrict to filteredNodes — same as tmp approach where analysis runs on the filtered graph.
+    const filteredNodeIds = new Set(filteredNodes.map(n => n.id));
+    if (type === 'hubs') {
+      for (const nid of group.nodeIds) {
+        if (!lineageGraph.hasNode(nid)) continue;
+        lineageGraph.forEachNeighbor(nid, (neighborId) => {
+          if (filteredNodeIds.has(neighborId)) {
+            nodeSet.add(neighborId);
+          }
+        });
+      }
+    }
+    return nodeSet;
+  }, [lineageGraph, filteredNodes]);
+
+  // Clear all analysis state (used when entering trace mode)
+  const clearAnalysis = useCallback(() => {
+    setAnalysis(null);
+  }, []);
+
+  const handleStartAnalysis = useCallback((type: AnalysisType) => {
+    exitTraceMode(); // mutually exclusive with trace
+
+    // Build a filtered subgraph from currently-visible nodes — mirrors tmp approach
+    // where analysis runs on the schema/type-filtered graph, not the full graph.
+    // This ensures analysis group nodeIds always exist in filteredNodes, so that
+    // selecting a group always produces a non-empty displayNodes result.
+    const filteredGraph = new Graph({ type: 'directed' });
+    const filteredNodeIds = new Set(filteredNodes.map(n => n.id));
+    filteredNodes.forEach(node => {
+      filteredGraph.addNode(node.id, { ...node });
+    });
+    filteredNodes.forEach(node => {
+      (node.inputs || []).forEach(inputId => {
+        if (filteredNodeIds.has(inputId)) filteredGraph.mergeEdge(inputId, node.id);
+      });
+      (node.outputs || []).forEach(outputId => {
+        if (filteredNodeIds.has(outputId)) filteredGraph.mergeEdge(node.id, outputId);
+      });
+    });
+
+    const result = runAnalysis(filteredGraph, type, analysisConfig);
+    // Single atomic setState — sidebar shows groups, user picks one to filter
+    setAnalysis({ mode: { type, result, activeGroupId: null }, filterNodeIds: null });
+    setSelectedNodeId(undefined);
+    setEdgeHighlightNodeIds(new Set());
+    setEdgeHighlightEdgeIds(new Set());
+  }, [filteredNodes, analysisConfig, exitTraceMode]);
+
+  const handleSelectAnalysisGroup = useCallback((group: AnalysisGroup) => {
+    if (!analysis) return;
+    const nodeSet = computeAnalysisGroupNodes(group, analysis.mode.type);
+    // Single atomic update — mode (activeGroupId) and filterNodeIds change together
+    setAnalysis({ mode: { ...analysis.mode, activeGroupId: group.id }, filterNodeIds: nodeSet });
+    setSelectedNodeId(undefined);
+    setEdgeHighlightNodeIds(new Set());
+    setEdgeHighlightEdgeIds(new Set());
+    // fitView handled by the auto-fit effect reacting to displayNodes change
+  }, [analysis, computeAnalysisGroupNodes]);
+
+  const handleShowAllAnalysis = useCallback(() => {
+    if (!analysis) return;
+    const allNodeIds = new Set<string>();
+    for (const group of analysis.mode.result.groups) {
+      computeAnalysisGroupNodes(group, analysis.mode.type).forEach(id => allNodeIds.add(id));
+    }
+    // Single atomic update — clears activeGroupId and sets the full node filter
+    setAnalysis({ mode: { ...analysis.mode, activeGroupId: null }, filterNodeIds: allNodeIds });
+    setSelectedNodeId(undefined);
+    setEdgeHighlightNodeIds(new Set());
+    setEdgeHighlightEdgeIds(new Set());
+    // fitView handled by the auto-fit effect reacting to displayNodes change
+  }, [analysis, computeAnalysisGroupNodes]);
+
+  const handleCloseAnalysis = useCallback(() => {
+    setAnalysis(null);
+    setSelectedNodeId(undefined);
+    setEdgeHighlightNodeIds(new Set());
+    setEdgeHighlightEdgeIds(new Set());
+  }, []);
+
+  // Exit trace mode and clear any stale click-highlight
+  const handleExitTrace = useCallback(() => {
+    exitTraceMode();
+    setSelectedNodeId(undefined);
+    setEdgeHighlightNodeIds(new Set());
+    setEdgeHighlightEdgeIds(new Set());
+  }, [exitTraceMode]);
 
   // Total nodes count for display (use provided total or data length)
   const totalNodes = totalCount ?? allDataNodes.length;
 
-  // Calculate node width ONCE based on all data (not filtered)
-  // This ensures consistent node sizes regardless of current filter state
-  const nodeWidth = useMemo(() => calculateNodeWidth(allDataNodes), [allDataNodes]);
+  const nodeWidth = NODE_WIDTH;
 
-  // When trace filter is applied, only show traced nodes
+  // When trace/analysis filter is applied, only show relevant nodes
   // This is the key difference from just highlighting - we actually FILTER the graph
   const displayNodes = useMemo(() => {
     if (isTraceFilterApplied && tracedNodeIds.size > 0) {
-      // Filter to only traced nodes
+      // Use filteredNodes (not allDataNodes) so trace respects active schema/type filters.
+      // On exit, filteredNodes is unchanged — clean revert with no unconnected nodes.
       return filteredNodes.filter(node => tracedNodeIds.has(node.id));
     }
+    if (isAnalysisFilterApplied && analysisFilterNodeIds.size > 0) {
+      return filteredNodes.filter(node => analysisFilterNodeIds.has(node.id));
+    }
     return filteredNodes;
-  }, [filteredNodes, isTraceFilterApplied, tracedNodeIds]);
+  }, [filteredNodes, isTraceFilterApplied, tracedNodeIds, isAnalysisFilterApplied, analysisFilterNodeIds]);
 
-  // Convert to ReactFlow format and apply layout
-  // Use displayNodes which is filtered when trace is applied
+  // When analysis filter is active, treat all edges between visible analysis nodes as "traced"
+  // so edgeAnimationTrace setting applies to them too (same as tmp solution's analysis pipeline).
+  const effectiveTracedEdgeIds = useMemo(() => {
+    if (!isAnalysisFilterApplied) return tracedEdgeIds;
+    const ids = new Set<string>();
+    displayNodes.forEach(node => {
+      (node.outputs || []).forEach(targetId => {
+        if (analysisFilterNodeIds.has(String(targetId))) {
+          ids.add(`${node.id}-${targetId}`);
+        }
+      });
+    });
+    return ids;
+  }, [isAnalysisFilterApplied, analysisFilterNodeIds, displayNodes, tracedEdgeIds]);
+
+  const effectiveTracedNodeIds = isAnalysisFilterApplied ? analysisFilterNodeIds : tracedNodeIds;
+  const effectiveIsTraceModeActive = isTraceModeActive || isTraceFilterApplied || isAnalysisFilterApplied;
+
+  // Single memo — layout (Dagre) + click highlight in one pass.
+  // Keeping these together prevents NaN edge positions: splitting into two phases caused
+  // Dagre to run without the highlight context, which broke edge positions in trace mode.
   const { layoutedNodes, layoutedEdges } = useMemo(() => {
     const { nodes, edges } = convertToFlowElements(
       displayNodes,
       availableSchemas,
       {
         selectedNodeId,
-        tracedNodeIds,
-        tracedEdgeIds,
+        tracedNodeIds: effectiveTracedNodeIds,
+        tracedEdgeIds: effectiveTracedEdgeIds,
         traceStartNodeId: traceStartNode?.id,
-        isTraceModeActive: isTraceModeActive || isTraceFilterApplied,
+        isTraceModeActive: effectiveIsTraceModeActive,
         layoutDirection,
         edgeHighlightNodeIds,
         edgeHighlightEdgeIds,
@@ -562,59 +701,84 @@ function DataLineageGraphInner({
         dataModelTypes,
         edgeType,
         themeMode,
+        edgeAnimationTrace: initialPreferences?.edgeAnimationTrace ?? true,
       }
     );
-    const layouted = getLayoutedElements(nodes, edges, layoutDirection);
+    const rankSep = initialPreferences?.rankSeparation ?? 180;
+    const nodeSep = initialPreferences?.nodeSeparation ?? 80;
+    const layouted = getLayoutedElements(nodes, edges, layoutDirection, rankSep, nodeSep);
     return { layoutedNodes: layouted.nodes, layoutedEdges: layouted.edges };
-  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, tracedNodeIds, tracedEdgeIds, traceStartNode, isTraceModeActive, isTraceFilterApplied, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode]);
+  }, [displayNodes, availableSchemas, selectedNodeId, layoutDirection, effectiveTracedNodeIds, effectiveTracedEdgeIds, traceStartNode, effectiveIsTraceModeActive, edgeHighlightNodeIds, edgeHighlightEdgeIds, isEdgeHighlightActive, nodeWidth, dataModelTypes, edgeType, themeMode, initialPreferences?.edgeAnimationTrace, initialPreferences?.rankSeparation, initialPreferences?.nodeSeparation]);
 
+  // useNodesState/useEdgesState properly integrates with ReactFlow's internal measurement
+  // system (node.measured width/height for edge handle positions). Plain useState does not,
+  // causing NaN edge paths and broken drag — particularly on trace entry before DOM measurement.
   const [nodes, setNodes, onNodesChange] = useNodesState(layoutedNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
 
-  // Update nodes/edges when layout changes
+  // Sync nodes and edges when layout changes (trace enter/exit, filter changes, etc.)
   useEffect(() => {
     setNodes(layoutedNodes);
     setEdges(layoutedEdges);
   }, [layoutedNodes, layoutedEdges, setNodes, setEdges]);
 
-  // Handle node click - highlight clicked node and its neighbors, dim others
   const handleNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
-      setSelectedNodeId(node.id);
-
-      // Find the clicked DataNode and notify parent
       const clickedNode = displayNodes.find((n) => n.id === node.id);
       if (!clickedNode) return;
       if (onNodeClick) onNodeClick(clickedNode);
-
-      // Use graphology for neighbor lookup (more efficient than manual iteration)
+      setSelectedNodeId(node.id);
       const displayNodeIds = new Set(displayNodes.map((n) => n.id));
       const highlightNodes = new Set<string>([node.id]);
       const highlightEdges = new Set<string>();
-
       if (lineageGraph.hasNode(node.id)) {
-        // Add visible neighbors
         lineageGraph.forEachNeighbor(node.id, (neighborId) => {
           if (displayNodeIds.has(neighborId)) highlightNodes.add(neighborId);
         });
-        // Add edges between highlighted nodes
-        lineageGraph.forEachEdge(node.id, (_, _attr, source, target) => {
-          if (highlightNodes.has(source) && highlightNodes.has(target)) {
-            highlightEdges.add(`${source}-${target}`);
-          }
+        lineageGraph.forEachEdge(node.id, (_edgeKey, _attr, source, target) => {
+          highlightEdges.add(`${source}-${target}`);
         });
       }
-
       setEdgeHighlightNodeIds(highlightNodes);
       setEdgeHighlightEdgeIds(highlightEdges);
+
+      // If DDL panel is already open, update it to show the clicked node's DDL
+      if (ddlViewerNode !== null && !clickedNode.is_external) {
+        const hasDdlType = ['Table', 'View', 'Stored Procedure', 'Function'].includes(clickedNode.object_type);
+        if (hasDdlType) {
+          const objectId = parseInt(clickedNode.id.split('_')[1], 10);
+          setDdlViewerNode({
+            id: clickedNode.id,
+            objectId,
+            name: clickedNode.name,
+            schema: clickedNode.schema,
+            objectType: clickedNode.object_type,
+          });
+        }
+      }
+
+      // If info bar is already open, update it to show the clicked node's details
+      if (infoBarNode !== null && !clickedNode.is_external) {
+        setInfoBarNode({
+          nodeId: clickedNode.id,
+          nodeName: clickedNode.name,
+          schemaName: clickedNode.schema,
+          objectType: clickedNode.object_type,
+          dataModelType: clickedNode.data_model_type,
+        });
+      }
     },
-    [displayNodes, onNodeClick, lineageGraph]
+    [displayNodes, onNodeClick, ddlViewerNode, infoBarNode, lineageGraph]
   );
 
   // Handle node double-click - start trace with direct neighbors (1 level up/down)
   // IMPORTANT: External nodes don't support tracing (no double-click action)
+  // IMPORTANT: Disabled in trace/analysis mode to avoid circular dependencies
   const handleNodeDoubleClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
+      // Disabled in trace or analysis mode — avoids circular dependency confusion
+      if (effectiveIsTraceModeActive) return;
+
       // Find the clicked DataNode
       const clickedNode = displayNodes.find((n) => n.id === node.id);
       if (!clickedNode) return;
@@ -622,9 +786,11 @@ function DataLineageGraphInner({
       // External nodes don't support double-click trace
       if (clickedNode.is_external) return;
 
-      // Clear any existing highlight
+      // Clear highlight and exit analysis (mutually exclusive)
+      setSelectedNodeId(undefined);
       setEdgeHighlightNodeIds(new Set());
       setEdgeHighlightEdgeIds(new Set());
+      clearAnalysis();
 
       // Start trace and immediately apply with configured default levels
       startTraceImmediate(node.id, clickedNode.name, {
@@ -632,7 +798,7 @@ function DataLineageGraphInner({
         downstreamLevels: initialPreferences?.defaultDownstreamLevels ?? 1,
       });
     },
-    [displayNodes, startTraceImmediate, initialPreferences?.defaultUpstreamLevels, initialPreferences?.defaultDownstreamLevels]
+    [effectiveIsTraceModeActive, displayNodes, clearAnalysis, startTraceImmediate, initialPreferences?.defaultUpstreamLevels, initialPreferences?.defaultDownstreamLevels]
   );
 
   // Handle node right-click - show context menu
@@ -660,6 +826,7 @@ function DataLineageGraphInner({
         nodeName: dataNode.name,
         schemaName: dataNode.schema,
         objectType: dataNode.object_type,
+        dataModelType: dataNode.data_model_type,
         hasSql: hasDdlType,
       });
     },
@@ -683,19 +850,23 @@ function DataLineageGraphInner({
   // Close context menu and reset highlight when clicking on pane (background)
   const handlePaneClick = useCallback(() => {
     setContextMenu(null);
+    setSelectedNodeId(undefined);
     setEdgeHighlightNodeIds(new Set());
     setEdgeHighlightEdgeIds(new Set());
+    // NodeInfoBar persists until explicitly closed via X button
   }, []);
 
   // Handle focus node (from search in ribbon)
   const handleFocusNode = useCallback(
     (nodeId: string) => {
       setSelectedNodeId(nodeId);
+      setEdgeHighlightNodeIds(new Set());
+      setEdgeHighlightEdgeIds(new Set());
       const node = nodes.find((n) => n.id === nodeId);
       if (node && reactFlowInstance) {
         // Center on node with zoom
         reactFlowInstance.setCenter(
-          node.position.x + 80, // center of node (nodeWidth/2)
+          node.position.x + 100, // center of node (nodeWidth/2)
           node.position.y + 30, // center of node (nodeHeight/2)
           { zoom: 1.5, duration: 500 }
         );
@@ -725,7 +896,7 @@ function DataLineageGraphInner({
     // Center on hub node with slight delay to allow layout updates
     setTimeout(() => {
       reactFlowInstance.setCenter(
-        hubNode.position.x + 80,
+        hubNode.position.x + 100,
         hubNode.position.y + 30,
         { zoom: 0.75, duration: 300 }
       );
@@ -740,23 +911,26 @@ function DataLineageGraphInner({
       reactFlowInstance,
       settings,
       title: 'Data Lineage',
+      schemas: availableSchemas,
     });
-  }, [nodes.length, reactFlowInstance]);
+  }, [nodes.length, reactFlowInstance, availableSchemas]);
 
-  // Memoized minimap node color function to prevent re-renders
+  // Memoized minimap node color function
+  // Uses concrete hex colors from theme system — CSS var() doesn't resolve in SVG MiniMap
   const minimapNodeColor = useCallback((node: Node) => {
-    const data = node.data as DataNode & { schemaColor?: string };
+    const data = node.data as unknown as DataNode & { schemaColor?: string };
     if (data?.schemaColor) {
       return data.schemaColor;
     }
+    const colors = getThemeColors(themeMode);
     switch (data?.object_type) {
-      case 'Table': return 'var(--colorPaletteBlueBorder1)';
-      case 'View': return 'var(--colorPaletteGreenBorder1)';
-      case 'Stored Procedure': return 'var(--colorPaletteMarigoldBorder1)';
-      case 'Function': return 'var(--colorPalettePurpleBorder1)';
-      default: return 'var(--colorNeutralStroke1)';
+      case 'Table': return colors.objectTypeColors.Table;
+      case 'View': return colors.objectTypeColors.View;
+      case 'Stored Procedure': return colors.objectTypeColors.StoredProcedure;
+      case 'Function': return colors.objectTypeColors.Function;
+      default: return colors.nodeFallbackColor;
     }
-  }, []);
+  }, [themeMode]);
 
   // Use ref to track if we've already sent controls to avoid infinite loops
   const controlsReadyRef = useRef(false);
@@ -768,12 +942,14 @@ function DataLineageGraphInner({
     fitView: () => {},
     focusNode: () => {},
     exportToImage: () => {},
+    startAnalysis: () => {},
   });
 
   // Update control refs when handlers change
   controlsRef.current.fitView = handleFitView;
   controlsRef.current.focusNode = handleFocusNode;
   controlsRef.current.exportToImage = handleExportToImage;
+  controlsRef.current.startAnalysis = handleStartAnalysis;
 
   // Expose controls to parent component - only once
   useEffect(() => {
@@ -805,7 +981,7 @@ function DataLineageGraphInner({
 
       // Center on hub node
       reactFlowInstance.setCenter(
-        hubNode.position.x + 80,  // +nodeWidth/2
+        hubNode.position.x + 100,  // +nodeWidth/2
         hubNode.position.y + 30,  // +nodeHeight/2
         { zoom: 0.75, duration: 300 }
       );
@@ -814,37 +990,31 @@ function DataLineageGraphInner({
     return () => clearTimeout(timer);
   }, [reactFlowInstance, layoutedNodes]);
 
-  // Auto-fit view when trace filter is applied or reset
-  // This ensures the filtered graph is properly centered and visible
-  const prevTraceFilterApplied = useRef(isTraceFilterApplied);
+  // Auto-fit view whenever the displayed node set changes (trace, analysis, focusSchema, filters).
+  // Single consolidated effect — matches the VSCode pattern — avoids multiple competing timers.
+  // Guard with initialViewSet.current so it doesn't race against the initial hub-centering effect.
   useEffect(() => {
-    if (!reactFlowInstance) return undefined;
+    if (!reactFlowInstance || !initialViewSet.current) return undefined;
 
-    // Only trigger on change of isTraceFilterApplied
-    if (prevTraceFilterApplied.current !== isTraceFilterApplied) {
-      prevTraceFilterApplied.current = isTraceFilterApplied;
+    const timer = setTimeout(() => {
+      reactFlowInstance.fitView({ padding: 0.2, duration: 400 });
+    }, 200);
 
-      // Delay to allow layout to recalculate
-      const timer = setTimeout(() => {
-        reactFlowInstance.fitView({ padding: 0.2, duration: 400 });
-      }, 200);
-
-      return () => clearTimeout(timer);
-    }
-
-    return undefined;
-  }, [reactFlowInstance, isTraceFilterApplied]);
+    return () => clearTimeout(timer);
+  }, [reactFlowInstance, displayNodes]);
 
   return (
     <div className="data-lineage-view">
+
+      {/* MAIN: Toolbar + banners + graph column */}
+      <div className="data-lineage-view__main-content">
       {/* Demo Mode Banner - shown when using sample data */}
       {isDemo && (
         <MessageBar intent="info" className="demo-mode-banner">
           <MessageBarBody>
             <MessageBarTitle>Demo Mode</MessageBarTitle>
             <Text size={200}>
-              Using sample data ({totalNodes} objects across 8 schemas) — no database connection required.
-              Configure a GraphQL endpoint in Settings to connect to live data.
+              Using sample data — no database connection required. Configure a GraphQL endpoint in Settings to connect to live data.
             </Text>
           </MessageBarBody>
         </MessageBar>
@@ -857,8 +1027,13 @@ function DataLineageGraphInner({
         onFocusNode={handleFocusNode}
         onCenterOnHub={handleCenterOnHub}
         trace={trace}
+        isRestrictedMode={effectiveIsTraceModeActive}
         excludedCount={excludedCount}
         dataModelTypes={dataModelTypes}
+        defaultTraceLevels={{
+          upstream: initialPreferences?.defaultUpstreamLevels ?? 1,
+          downstream: initialPreferences?.defaultDownstreamLevels ?? 1,
+        }}
       />
 
       {/* Trace Controls - shown when trace mode is active but filter not yet applied */}
@@ -866,7 +1041,7 @@ function DataLineageGraphInner({
         <TraceControls
           startNodeName={traceStartNode.name}
           onApply={applyTrace}
-          onClose={exitTraceMode}
+          onClose={handleExitTrace}
           initialUpstream={initialPreferences?.defaultUpstreamLevels ?? 1}
           initialDownstream={initialPreferences?.defaultDownstreamLevels ?? 1}
         />
@@ -878,97 +1053,166 @@ function DataLineageGraphInner({
           startNodeName={traceStartNode.name}
           tracedCount={displayNodes.length}
           totalCount={filteredNodes.length}
-          onExit={exitTraceMode}
+          onExit={handleExitTrace}
         />
       )}
 
-      {/* Graph container */}
-      <div className="data-lineage-view__graph-container data-lineage-view__graph-container--full">
-        <ErrorBoundary fallbackMessage="Graph visualization failed to load. Please refresh.">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onNodeClick={handleNodeClick}
-          onNodeDoubleClick={handleNodeDoubleClick}
-          onNodeContextMenu={handleNodeContextMenu}
-          onPaneClick={handlePaneClick}
-          zoomOnDoubleClick={false}
-          nodeTypes={nodeTypes}
-          proOptions={{ hideAttribution: true }}
-          minZoom={0.2}
-          maxZoom={2.5}
-          defaultViewport={{ x: 0, y: 0, zoom: 0.75 }}
-          panOnScroll
-          zoomOnScroll={false}
-          preventScrolling
-          onlyRenderVisibleElements
-        >
-          {showControls && <Controls />}
-          {showMinimap && (
-            <MiniMap
-              pannable
-              zoomable
-              nodeColor={minimapNodeColor}
-              maskStrokeColor="#0078d4"
-              maskStrokeWidth={2}
+      {/* Path Finder Bar - shown when in path finding mode */}
+      {isPathFindingMode && pathSourceNode && (
+        <PathFinderBar
+          sourceNodeName={pathSourceNode.name}
+          allNodes={displayNodes}
+          onFindPath={applyPath}
+          onClose={cancelPathFinding}
+        />
+      )}
+
+      {/* Analysis Active Banner - shown when analysis results filter the graph */}
+      {analysisMode && isAnalysisFilterApplied && (
+        <AnalysisActiveBanner
+          analysisType={ANALYSIS_TITLES[analysisMode.type]}
+          groupLabel={analysisMode.activeGroupId
+            ? analysisMode.result.groups.find(g => g.id === analysisMode.activeGroupId)?.label ?? null
+            : null}
+          filteredCount={displayNodes.length}
+          totalCount={filteredNodes.length}
+          onExit={handleCloseAnalysis}
+        />
+      )}
+
+      {/* Graph wrapper: graph only (analysis sidebar is now at top level) */}
+      <div className="data-lineage-view__graph-wrapper">
+        {/* CENTER: Graph container */}
+        <div className={`data-lineage-view__graph-container data-lineage-view__graph-container--full`}>
+          {/* Analysis sidebar overlay - floats over graph */}
+          {analysisMode && (
+            <AnalysisSidebar
+              analysisMode={analysisMode}
+              onSelectGroup={handleSelectAnalysisGroup}
+              onShowAll={handleShowAllAnalysis}
+              onClose={handleCloseAnalysis}
+              onSwitchType={handleStartAnalysis}
             />
           )}
-
-          {/* Legend overlay */}
+          {/* Legend overlay - floats on top of graph */}
           <LineageLegend
             schemas={availableSchemas}
             selectedSchemas={filterConfig.selectedSchemas}
           />
-        </ReactFlow>
-        </ErrorBoundary>
+          <ErrorBoundary fallbackMessage="Graph visualization failed to load. Please refresh.">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onNodeClick={handleNodeClick}
+            onNodeDoubleClick={handleNodeDoubleClick}
+            onNodeContextMenu={handleNodeContextMenu}
+            onPaneClick={handlePaneClick}
+            zoomOnDoubleClick={false}
+            nodeTypes={nodeTypes}
+            proOptions={{ hideAttribution: true }}
+            minZoom={0.2}
+            maxZoom={2.5}
+            defaultViewport={{ x: 0, y: 0, zoom: 0.75 }}
+            panOnScroll
+            zoomOnScroll={false}
+            preventScrolling
+          >
+            {showControls && <Controls />}
+            {showMinimap && (
+              <MiniMap
+                pannable
+                zoomable
+                nodeColor={minimapNodeColor}
+                maskStrokeColor={getThemeColors(themeMode).edgeTraced}
+                maskStrokeWidth={2}
+              />
+            )}
+          </ReactFlow>
+          </ErrorBoundary>
 
-        {/* Loading Overlay - centered spinner for refresh/loading states */}
-        {isRefreshing && (
-          <div className="data-lineage-view__loading-overlay">
-            <Spinner size="large" label="Refreshing data..." aria-label="Refreshing data" />
-          </div>
-        )}
+          {/* Loading Overlay - centered spinner for refresh/loading states */}
+          {isRefreshing && (
+            <div className="data-lineage-view__loading-overlay">
+              <Spinner size="large" label="Refreshing data..." aria-label="Refreshing data" />
+            </div>
+          )}
 
-        {/* Context Menu - rendered outside ReactFlow for proper positioning */}
-        {contextMenu && (
-          <NodeContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            nodeId={contextMenu.nodeId}
-            nodeName={contextMenu.nodeName}
-            schemaName={contextMenu.schemaName}
-            hasSql={contextMenu.hasSql}
-            isTraceModeActive={isTraceModeActive || isTraceFilterApplied}
-            onStartTrace={() => {
-              startTrace(contextMenu.nodeId, `${contextMenu.schemaName}.${contextMenu.nodeName}`);
-              setContextMenu(null);
-            }}
-            onShowSql={handleShowSql}
-            onClose={() => setContextMenu(null)}
+          {/* Context Menu - rendered outside ReactFlow for proper positioning */}
+          {contextMenu && (
+            <NodeContextMenu
+              x={contextMenu.x}
+              y={contextMenu.y}
+              nodeId={contextMenu.nodeId}
+              nodeName={contextMenu.nodeName}
+              schemaName={contextMenu.schemaName}
+              hasSql={contextMenu.hasSql}
+              isTraceModeActive={isTraceModeActive || isTraceFilterApplied}
+              isAnalysisModeActive={!!analysisMode}
+              lineageGraph={lineageGraph}
+              onStartTrace={() => {
+                clearAnalysis(); // Mutually exclusive with analysis
+                startTrace(contextMenu.nodeId, `${contextMenu.schemaName}.${contextMenu.nodeName}`);
+                setContextMenu(null);
+              }}
+              onStartPathFinding={() => {
+                clearAnalysis();
+                startPathFinding(contextMenu.nodeId, `${contextMenu.schemaName}.${contextMenu.nodeName}`);
+                setContextMenu(null);
+              }}
+              onShowSql={handleShowSql}
+              onShowDetails={() => {
+                setInfoBarNode({
+                  nodeId: contextMenu.nodeId,
+                  nodeName: contextMenu.nodeName,
+                  schemaName: contextMenu.schemaName,
+                  objectType: contextMenu.objectType,
+                  dataModelType: contextMenu.dataModelType,
+                });
+                setContextMenu(null);
+              }}
+              onClose={() => setContextMenu(null)}
+            />
+          )}
+
+          {/* Node Info Bar - footer showing node details */}
+          {infoBarNode && (
+            <NodeInfoBar
+              nodeId={infoBarNode.nodeId}
+              nodeName={infoBarNode.nodeName}
+              schemaName={infoBarNode.schemaName}
+              objectType={infoBarNode.objectType}
+              dataModelType={infoBarNode.dataModelType}
+              lineageGraph={lineageGraph}
+              allNodes={displayNodes}
+              onClose={() => setInfoBarNode(null)}
+            />
+          )}
+
+          {/* DDL Viewer Panel - slides in from the right */}
+          <DDLViewerPanel
+            node={ddlViewerNode}
+            isOpen={ddlViewerNode !== null}
+            onClose={() => setDdlViewerNode(null)}
+            service={service || null}
+            sourceId={sourceId}
+            isDemo={isDemo}
           />
-        )}
-
-        {/* DDL Viewer Panel - slides in from the right */}
-        <DDLViewerPanel
-          node={ddlViewerNode}
-          isOpen={ddlViewerNode !== null}
-          onClose={() => setDdlViewerNode(null)}
-          service={service || null}
-          sourceId={sourceId}
-          isDemo={isDemo}
-        />
+        </div>
+      </div>
       </div>
     </div>
   );
 }
 
-// Outer component that provides ReactFlowProvider
+// Outer component that provides ReactFlowProvider + global error boundary
 export function DataLineageItemDefaultView(props: DataLineageItemDefaultViewProps) {
   return (
-    <ReactFlowProvider>
-      <DataLineageGraphInner {...props} />
-    </ReactFlowProvider>
+    <ErrorBoundary fallbackMessage="Data Lineage view failed to load. Please refresh the page.">
+      <ReactFlowProvider>
+        <DataLineageGraphInner {...props} />
+      </ReactFlowProvider>
+    </ErrorBoundary>
   );
 }

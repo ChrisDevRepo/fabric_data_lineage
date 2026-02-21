@@ -3,11 +3,9 @@ import {
     InitParams,
     ItemLikeV2,
     ItemSettingContext,
-    NotificationToastDuration,
     NotificationType
 } from '@ms-fabric/workload-client';
 import { callPageOpen } from './controller/PageController';
-import { callNotificationOpen } from './controller/NotificationController';
 import { t } from 'i18next';
 
 /*
@@ -49,7 +47,7 @@ export async function initialize(params: InitParams) {
                         notificationType: NotificationType.Error,
                         message: `Failed to create item, error code: ${failureData.errorCode}, result code: ${failureData.resultCode}`
                     });
-                return;
+                return { succeeded: false };
             }
             case 'getItemSettings': {
                 const { item: createdItem } = data as ItemSettingContext;
@@ -78,14 +76,6 @@ export async function initialize(params: InitParams) {
                         }
                     }
                 ];
-            }
-            case 'playground.sampleAction': {
-                return callNotificationOpen(
-                    workloadClient,
-                    'Action executed',
-                    'Action executed via API',
-                    NotificationType.Success,
-                    NotificationToastDuration.Medium);
             }
             default:
                 throw new Error('Unknown action received');

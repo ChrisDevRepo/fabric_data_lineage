@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented here.
 
+## [1.3.4] - 2026-02-20
+
+### Added
+- **Graph Analysis Panel** - Structural analysis with 5 types: Islands, Hubs, Orphans, Longest Path, Cycles
+- **Analysis Sidebar** - Interactive results panel with group highlighting and navigation
+- **Analyze dropdown** in ribbon for quick access to all analysis types
+- **Analysis thresholds** in Settings (hub min. degree, island max. size, chain min. nodes)
+- **Copy Qualified Name** - Right-click context menu copies `[schema].[name]` to clipboard
+- **Node Degree Counts** - In/out degree shown in context menu header (↑/↓)
+- **Co-Writer Filter** - Toggle in trace controls to hide sibling procedures writing to the same target
+- **Draw.io Export** - Export lineage graph to `.drawio` format with schema colors and legend
+- New dependency: `graphology-components` for connected/strongly-connected component analysis
+
+### Changed
+- **ReactFlow v12** - Upgraded from `reactflow` to `@xyflow/react` v12 (`^12.4.0`)
+
+### Fixed
+- **DDL Viewer sync** - SQL viewer now always uses the source ID matching the active dropdown DB; previously loading data without a source filter caused DDL lookups to fail until the user manually switched databases
+- **Per-source graph loading** - Graph data is now loaded filtered by the active source ID, ensuring the graph and dropdown are always in sync
+- **Per-source cache isolation** - Each database now has its own localStorage cache slot (`_src{id}`), so switching DBs correctly loads/stores separate cached datasets
+
 ## [1.3.3] - 2026-01-11
 
 ### Fixed

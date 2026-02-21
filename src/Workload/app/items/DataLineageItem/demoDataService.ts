@@ -11,7 +11,7 @@
 import { DataNode } from './types';
 
 // Demo source ID (must match generator script)
-export const DEMO_SOURCE_ID = 999;
+const DEMO_SOURCE_ID = 999;
 
 // Path to static demo data JSON
 const DEMO_DATA_PATH = '/assets/demo-data.json';
@@ -47,19 +47,6 @@ export async function fetchDemoData(): Promise<DataNode[]> {
   }
 }
 
-/**
- * Clear cached demo data (for testing)
- */
-export function clearDemoCache(): void {
-  cachedDemoData = null;
-}
-
-/**
- * Check if a source ID indicates demo mode
- */
-export function isDemoSource(sourceId?: number): boolean {
-  return sourceId === DEMO_SOURCE_ID;
-}
 
 /**
  * Demo source info (for database dropdown)

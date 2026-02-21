@@ -32,7 +32,7 @@ import {
 } from '@fluentui/react-components';
 import { ArrowDownload24Regular } from '@fluentui/react-icons';
 
-export type ExportFormat = 'png' | 'jpeg';
+export type ExportFormat = 'png' | 'jpeg' | 'drawio';
 
 export interface ExportSettings {
   format: ExportFormat;
@@ -100,23 +100,26 @@ export function ExportDialog({ onExport, disabled }: ExportDialogProps) {
               >
                 <Radio value="png" label="PNG" />
                 <Radio value="jpeg" label="JPEG" />
+                <Radio value="drawio" label="Draw.io (.drawio)" />
               </RadioGroup>
             </Field>
 
-            <Field label={t('Options')} className={styles.field}>
-              <div className={styles.checkboxGroup}>
-                <Checkbox
-                  checked={includeLegend}
-                  onChange={(_, data) => setIncludeLegend(data.checked as boolean)}
-                  label={t('ExportIncludeLegend')}
-                />
-                <Checkbox
-                  checked={highResolution}
-                  onChange={(_, data) => setHighResolution(data.checked as boolean)}
-                  label={t('ExportHighResolution')}
-                />
-              </div>
-            </Field>
+            {format !== 'drawio' && (
+              <Field label={t('Options')} className={styles.field}>
+                <div className={styles.checkboxGroup}>
+                  <Checkbox
+                    checked={includeLegend}
+                    onChange={(_, data) => setIncludeLegend(data.checked as boolean)}
+                    label={t('ExportIncludeLegend')}
+                  />
+                  <Checkbox
+                    checked={highResolution}
+                    onChange={(_, data) => setHighResolution(data.checked as boolean)}
+                    label={t('ExportHighResolution')}
+                  />
+                </div>
+              </Field>
+            )}
           </DialogContent>
           <DialogActions>
             <DialogTrigger disableButtonEnhancement>
