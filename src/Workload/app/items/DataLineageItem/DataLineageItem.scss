@@ -128,7 +128,7 @@
   }
 
   &__degree {
-    font-size: 9px;
+    font-size: var(--fontSizeBase100);
     color: var(--colorNeutralForeground4);
     text-transform: none;
     letter-spacing: 0;
@@ -922,7 +922,7 @@
   &__title-text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--spacingVerticalXXS);
     min-width: 0;
 
     > span:first-child {
@@ -1192,7 +1192,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--spacingVerticalXXS);
   }
 
   &__result-name {
@@ -1300,19 +1300,19 @@
   &__degree-item {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--spacingHorizontalXS);
     padding: 0 var(--spacingHorizontalXS);
   }
 
   &__degree-label {
     color: var(--colorNeutralForeground3);
-    font-size: 11px;
+    font-size: var(--fontSizeBase200);
     text-transform: uppercase;
     letter-spacing: 0.3px;
   }
 
   &__degree-count {
-    font-weight: 600;
+    font-weight: var(--fontWeightSemibold);
     color: var(--colorNeutralForeground1);
     font-variant-numeric: tabular-nums;
   }
@@ -1320,14 +1320,14 @@
   &__type-abbrev {
     color: var(--colorNeutralForeground3);
     text-transform: uppercase;
-    font-size: 11px;
+    font-size: var(--fontSizeBase200);
     letter-spacing: 0.3px;
-    font-weight: 600;
+    font-weight: var(--fontWeightSemibold);
   }
 
   &__category {
     color: var(--colorBrandForeground1);
-    font-size: 11px;
+    font-size: var(--fontSizeBase200);
     text-transform: capitalize;
     letter-spacing: 0.2px;
   }

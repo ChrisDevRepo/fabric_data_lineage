@@ -358,13 +358,15 @@ export function DataLineageSearchOverlay({
               contentBefore={<Search24Regular />}
               contentAfter={
                 searchQuery && (
-                  <Button
-                    appearance="subtle"
-                    size="small"
-                    icon={<Dismiss24Regular />}
-                    onClick={handleClearSearch}
-                    aria-label="Clear search"
-                  />
+                  <Tooltip content="Clear search" relationship="label">
+                    <Button
+                      appearance="subtle"
+                      size="small"
+                      icon={<Dismiss24Regular />}
+                      onClick={handleClearSearch}
+                      aria-label="Clear search"
+                    />
+                  </Tooltip>
                 )
               }
             />
@@ -387,7 +389,7 @@ export function DataLineageSearchOverlay({
                     <Badge
                       appearance="filled"
                       size="small"
-                      style={{ marginLeft: 4 }}
+                      style={{ marginLeft: tokens.spacingHorizontalXS }}
                     >
                       {selectedSchemas.size}/{availableSchemas.length}
                     </Badge>
@@ -426,7 +428,7 @@ export function DataLineageSearchOverlay({
                     <Badge
                       appearance="filled"
                       size="small"
-                      style={{ marginLeft: 4 }}
+                      style={{ marginLeft: tokens.spacingHorizontalXS }}
                     >
                       {selectedTypeCount}/{totalTypeCount}
                     </Badge>
@@ -484,7 +486,7 @@ export function DataLineageSearchOverlay({
                           }
                           onClick={() => setIsExternalExpanded(v => !v)}
                           aria-label={isExternalExpanded ? 'Collapse external types' : 'Expand external types'}
-                          style={{ minWidth: 24, padding: 0 }}
+                          style={{ minWidth: '24px', padding: 0 }}
                         />
                       </div>
                       {isExternalExpanded && (

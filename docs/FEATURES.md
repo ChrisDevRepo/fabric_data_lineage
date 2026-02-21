@@ -34,9 +34,9 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 
 | Action | Effect |
 |--------|--------|
-| Click | Highlight node + neighbors |
+| Click | Highlight node + neighbors; update DDL panel and info bar if open |
 | Double-click | Quick trace (uses default levels from Settings) |
-| Right-click node | Context menu: Trace, View SQL, Copy Qualified Name |
+| Right-click node | Context menu: Trace, Find Path, View SQL, View Details, Copy Qualified Name |
 | Right-click header | Schema (left) · ↑ in / ↓ out degree (right) |
 | Background click | Reset highlighting |
 
@@ -46,6 +46,7 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 |--------|-------------|
 | Double-click | Quick trace (uses default levels from Settings) |
 | Right-click > Trace | Configure depth (0-99 or All) |
+| Right-click > Find Path | Select source node, then pick target to show shortest path |
 
 ## Filtering
 
@@ -112,6 +113,15 @@ Thresholds are configurable in **Settings → Preferences → Analysis Threshold
 | **PNG** | Optional legend, high-resolution (2x) |
 | **JPEG** | Optional legend, high-resolution (2x) |
 | **Draw.io** | Schema colors + legend auto-included, editable in draw.io / Diagrams.net |
+
+## Node Info Bar
+
+Click "View Details" from the context menu to show a footer bar with:
+
+- Node qualified name (`[schema].[name]`)
+- In-degree / out-degree counts (clickable to list neighbors)
+- Object type abbreviation and data model classification
+- Persists until explicitly closed via X button
 
 ## Troubleshooting
 
