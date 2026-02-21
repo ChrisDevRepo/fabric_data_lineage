@@ -25,6 +25,10 @@ module.exports = merge(baseConfig, {
     cache: {
         type: 'filesystem',
         allowCollectingMemory: true,
+        buildDependencies: {
+            config: [__filename, require.resolve('../webpack.config.js')],
+        },
+        version: require('../package.json').version,
     },
     plugins: [
         new Webpack.DefinePlugin({
