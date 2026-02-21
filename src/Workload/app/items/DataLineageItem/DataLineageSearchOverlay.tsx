@@ -443,6 +443,7 @@ export function DataLineageSearchOverlay({
             objectName={selectedResult?.object_name}
             objectType={selectedResult?.object_type}
             schemaName={selectedResult?.schema_name}
+            emptyReason={selectedResult ? 'not-found' : 'idle'}
             showHeader={true}
           />
         </div>

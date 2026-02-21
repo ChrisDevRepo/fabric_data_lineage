@@ -1,6 +1,6 @@
 /**
  * NodeInfoBar - Footer bar showing node details with in/out degree counts
- * 2-section layout: left=in/out + full name | right=type icon+abbrev+category
+ * 2-section layout: left=icon + full name + in/out counts | right=category + abbrev + close
  * Displayed when user right-clicks a node and selects "View details"
  */
 
@@ -119,12 +119,11 @@ export function NodeInfoBar({
 
   return (
     <div className="node-info-bar">
-      {/* LEFT: in/out degree counts + full schema.name */}
+      {/* LEFT: icon → full schema.name → In → Out */}
       <div className="node-info-bar__left">
-        <NeighborPopover label="In" neighbors={inNeighbors} />
-        <span className="node-info-bar__separator" />
-        <NeighborPopover label="Out" neighbors={outNeighbors} />
-        <span className="node-info-bar__separator" />
+        {TypeIconComponent && (
+          <TypeIconComponent style={{ color: 'var(--colorNeutralForeground3)', flexShrink: 0 }} />
+        )}
         <Text
           size={200}
           weight="semibold"
@@ -133,22 +132,23 @@ export function NodeInfoBar({
         >
           {fullName}
         </Text>
+        <span className="node-info-bar__separator" />
+        <NeighborPopover label="In" neighbors={inNeighbors} />
+        <span className="node-info-bar__separator" />
+        <NeighborPopover label="Out" neighbors={outNeighbors} />
       </div>
 
       <span className="node-info-bar__separator" />
 
-      {/* RIGHT: type icon + abbrev + category + close */}
+      {/* RIGHT: category → abbrev → icon → close */}
       <div className="node-info-bar__right">
-        {TypeIconComponent && (
-          <TypeIconComponent style={{ color: 'var(--colorNeutralForeground3)', flexShrink: 0 }} />
-        )}
-        <Text size={200} className="node-info-bar__type-abbrev">{typeAbbrev}</Text>
         {dataModelType && (
           <>
-            <span className="node-info-bar__separator" />
             <Text size={200} className="node-info-bar__category">{dataModelType}</Text>
+            <span className="node-info-bar__separator" />
           </>
         )}
+        <Text size={200} className="node-info-bar__type-abbrev">{typeAbbrev}</Text>
         <Button
           appearance="subtle"
           size="small"

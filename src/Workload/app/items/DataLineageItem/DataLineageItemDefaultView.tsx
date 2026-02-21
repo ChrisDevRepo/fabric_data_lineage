@@ -84,6 +84,12 @@ interface ContextMenuState {
 // Prevents interleaved partial renders when activating/switching analysis groups.
 interface LocalAnalysis { mode: AnalysisMode; filterNodeIds: Set<string> | null }
 
+// Stable empty set — MUST be module-level constant, not inline `new Set()`.
+// An inline `?? new Set()` creates a new reference every render, which cascades
+// through useMemo deps (displayNodes → layoutedNodes → useEffect → setNodes)
+// causing an infinite render loop that prevents node measurement → NaN edges.
+const EMPTY_STRING_SET = new Set<string>();
+
 // Custom node types - typed for @xyflow/react v12
 const nodeTypes = {
   lineageNode: LineageNode,
@@ -342,9 +348,10 @@ const convertToFlowElements = (
     // Dim if trace active and not traced, OR if edge highlight active and not highlighted
     const isDimmed = (hasTraceResults && !isTraced) || (hasEdgeHighlight && !isEdgeHighlighted);
 
-    // Classify the object based on data model type rules (only for local objects)
+    // Classify the object based on data model type rules.
+    // External objects get the configured default type ("Other") instead of undefined.
     const classifiedType = dataNode.is_external
-      ? { name: undefined as string | undefined }
+      ? (dataModelTypes.find(t => t.isDefault) ?? { name: 'Other' as string | undefined })
       : classifyObject(dataNode.name, dataModelTypes);
 
     return {
@@ -551,7 +558,7 @@ function DataLineageGraphInner({
   // Compatibility aliases — derived at zero cost, no JSX changes needed below
   const analysisMode = analysis?.mode ?? null;
   const isAnalysisFilterApplied = analysis?.filterNodeIds != null;
-  const analysisFilterNodeIds = analysis?.filterNodeIds ?? new Set<string>();
+  const analysisFilterNodeIds = analysis?.filterNodeIds ?? EMPTY_STRING_SET;
   const analysisConfig = initialPreferences?.analysisConfig ?? DEFAULT_ANALYSIS_CONFIG;
 
   // Compute nodes for an analysis group (includes hub neighbors for context)
@@ -766,14 +773,29 @@ function DataLineageGraphInner({
           });
         }
       }
+
+      // If info bar is already open, update it to show the clicked node's details
+      if (infoBarNode !== null && !clickedNode.is_external) {
+        setInfoBarNode({
+          nodeId: clickedNode.id,
+          nodeName: clickedNode.name,
+          schemaName: clickedNode.schema,
+          objectType: clickedNode.object_type,
+          dataModelType: clickedNode.data_model_type,
+        });
+      }
     },
-    [displayNodes, onNodeClick, ddlViewerNode, lineageGraph]
+    [displayNodes, onNodeClick, ddlViewerNode, infoBarNode, lineageGraph]
   );
 
   // Handle node double-click - start trace with direct neighbors (1 level up/down)
   // IMPORTANT: External nodes don't support tracing (no double-click action)
+  // IMPORTANT: Disabled in trace/analysis mode to avoid circular dependencies
   const handleNodeDoubleClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
+      // Disabled in trace or analysis mode — avoids circular dependency confusion
+      if (effectiveIsTraceModeActive) return;
+
       // Find the clicked DataNode
       const clickedNode = displayNodes.find((n) => n.id === node.id);
       if (!clickedNode) return;
@@ -793,7 +815,7 @@ function DataLineageGraphInner({
         downstreamLevels: initialPreferences?.defaultDownstreamLevels ?? 1,
       });
     },
-    [displayNodes, startTraceImmediate, initialPreferences?.defaultUpstreamLevels, initialPreferences?.defaultDownstreamLevels]
+    [effectiveIsTraceModeActive, displayNodes, clearAnalysis, startTraceImmediate, initialPreferences?.defaultUpstreamLevels, initialPreferences?.defaultDownstreamLevels]
   );
 
   // Handle node right-click - show context menu
@@ -1022,6 +1044,7 @@ function DataLineageGraphInner({
         onFocusNode={handleFocusNode}
         onCenterOnHub={handleCenterOnHub}
         trace={trace}
+        isRestrictedMode={effectiveIsTraceModeActive}
         excludedCount={excludedCount}
         dataModelTypes={dataModelTypes}
         defaultTraceLevels={{
@@ -1142,6 +1165,7 @@ function DataLineageGraphInner({
               schemaName={contextMenu.schemaName}
               hasSql={contextMenu.hasSql}
               isTraceModeActive={isTraceModeActive || isTraceFilterApplied}
+              isAnalysisModeActive={!!analysisMode}
               lineageGraph={lineageGraph}
               onStartTrace={() => {
                 clearAnalysis(); // Mutually exclusive with analysis

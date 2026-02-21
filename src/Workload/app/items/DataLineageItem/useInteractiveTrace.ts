@@ -11,6 +11,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import Graph from 'graphology';
 import { bfsFromNode } from 'graphology-traversal';
+import { bidirectional } from 'graphology-shortest-path';
 import { TraceConfig } from './types';
 
 export interface UseInteractiveTraceResult {
@@ -40,80 +41,23 @@ export interface UseInteractiveTraceResult {
 }
 
 /**
- * Find all paths between two nodes (for path mode)
- * Uses BFS in both directions to find all connecting paths
+ * Find the shortest path between two nodes (for path mode).
+ * Tries start→end first (downstream), then end→start (upstream/reverse).
+ * Uses graphology-shortest-path bidirectional BFS for O(V+E) performance.
  */
-function findAllPathsBetweenNodes(
+function findShortestPath(
   startNodeId: string,
   endNodeId: string,
   lineageGraph: Graph
 ): Set<string> {
-  const nodesInPath = new Set<string>();
-
-  // Try finding paths in downstream direction (start -> end)
-  const downstreamPaths = findDirectionalPaths(startNodeId, endNodeId, lineageGraph, 'downstream');
-  downstreamPaths.forEach(path => path.forEach(id => nodesInPath.add(id)));
-
-  // Try finding paths in upstream direction (end -> start)
-  const upstreamPaths = findDirectionalPaths(endNodeId, startNodeId, lineageGraph, 'upstream');
-  upstreamPaths.forEach(path => path.forEach(id => nodesInPath.add(id)));
-
-  return nodesInPath;
-}
-
-/**
- * Find paths in a single direction using BFS
- * Safety limits prevent OOM on dense/cyclic graphs:
- * - MAX_QUEUE_SIZE: caps BFS frontier to prevent memory explosion
- * - MAX_PATHS: stops after finding enough paths
- * - Set-based cycle detection: O(1) instead of O(n) path.includes()
- */
-const MAX_QUEUE_SIZE = 50_000;
-const MAX_PATHS = 100;
-
-function findDirectionalPaths(
-  fromNodeId: string,
-  toNodeId: string,
-  lineageGraph: Graph,
-  direction: 'downstream' | 'upstream'
-): string[][] {
-  const allPaths: string[][] = [];
-  const queue: { id: string; path: string[]; visited: Set<string> }[] = [
-    { id: fromNodeId, path: [fromNodeId], visited: new Set([fromNodeId]) },
-  ];
-  const globalVisits = new Map<string, number>();
-
-  while (queue.length > 0) {
-    // Safety: abort if queue grows too large (dense graph)
-    if (queue.length > MAX_QUEUE_SIZE) break;
-    if (allPaths.length >= MAX_PATHS) break;
-
-    const current = queue.shift()!;
-    const { id: currentId, path, visited } = current;
-
-    if (currentId === toNodeId) {
-      allPaths.push(path);
-      continue;
-    }
-
-    // Limit visits per node to handle cycles
-    const visitCount = globalVisits.get(currentId) || 0;
-    if (visitCount > 3) continue;
-    globalVisits.set(currentId, visitCount + 1);
-
-    const getNeighbors = direction === 'downstream'
-      ? (cb: (neighbor: string) => void) => lineageGraph.forEachOutNeighbor(currentId, cb)
-      : (cb: (neighbor: string) => void) => lineageGraph.forEachInNeighbor(currentId, cb);
-
-    getNeighbors((neighborId) => {
-      if (visited.has(neighborId)) return; // O(1) cycle detection
-      const newVisited = new Set(visited);
-      newVisited.add(neighborId);
-      queue.push({ id: neighborId, path: [...path, neighborId], visited: newVisited });
-    });
+  // Try downstream: start → end
+  let path = bidirectional(lineageGraph, startNodeId, endNodeId);
+  if (!path) {
+    // Try reverse: end → start
+    path = bidirectional(lineageGraph, endNodeId, startNodeId);
   }
-
-  return allPaths;
+  if (!path) return new Set<string>();
+  return new Set(path);
 }
 
 /**
@@ -156,9 +100,9 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
 
     const { startNodeId, endNodeId, upstreamLevels, downstreamLevels } = traceConfig;
 
-    // Path mode: find all paths between start and end
+    // Path mode: find shortest path between start and end
     if (endNodeId && lineageGraph.hasNode(endNodeId)) {
-      return findAllPathsBetweenNodes(startNodeId, endNodeId, lineageGraph);
+      return findShortestPath(startNodeId, endNodeId, lineageGraph);
     }
 
     // Level mode: traverse N levels upstream and downstream using graphology-traversal
@@ -263,7 +207,7 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
     if (!lineageGraph.hasNode(pathSourceNode.id) || !lineageGraph.hasNode(targetNodeId)) return false;
 
     // Check if a path exists by running the path finder
-    const pathNodes = findAllPathsBetweenNodes(pathSourceNode.id, targetNodeId, lineageGraph);
+    const pathNodes = findShortestPath(pathSourceNode.id, targetNodeId, lineageGraph);
     if (pathNodes.size === 0) return false;
 
     // Use trace infrastructure to display the path
