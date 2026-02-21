@@ -511,6 +511,15 @@
     gap: var(--spacingVerticalXS);
   }
 
+  // Indented sub-type checkboxes under the External object type checkbox
+  &__external-subtypes {
+    padding-left: var(--spacingHorizontalXL);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacingVerticalXS);
+    margin-top: var(--spacingVerticalXS);
+  }
+
   &__schema-row {
     display: flex;
     align-items: center;
@@ -1203,7 +1212,7 @@
   height: 32px;
   background: var(--colorNeutralBackground1);
   border-top: 1px solid var(--colorNeutralStroke2);
-  z-index: 50;
+  z-index: 110; // Above DDL panel (z-index:100) so the close button is always reachable
   gap: 0;
 
   // LEFT: in/out counts + full schema.name — takes remaining space, left-aligned

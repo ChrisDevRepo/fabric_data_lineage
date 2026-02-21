@@ -31,6 +31,8 @@ export interface NodeContextMenuProps {
   onShowDetails?: () => void;
   onShowSql?: () => void;
   isTraceModeActive?: boolean;
+  /** True when analysis mode is active — trace actions should be grayed out */
+  isAnalysisModeActive?: boolean;
   hasSql?: boolean;
   onClose: () => void;
   lineageGraph?: Graph;
@@ -47,6 +49,7 @@ export function NodeContextMenu({
   onShowDetails,
   onShowSql,
   isTraceModeActive,
+  isAnalysisModeActive,
   hasSql,
   onClose,
   lineageGraph,
@@ -133,29 +136,33 @@ export function NodeContextMenu({
 
         <MenuDivider />
 
-        {/* Start Trace - only available when not in trace mode */}
-        {!isTraceModeActive && (
-          <MenuItem
-            icon={<BranchFork24Regular />}
-            onClick={() => {
+        {/* Start Trace - grayed out in trace/analysis mode */}
+        <MenuItem
+          icon={<BranchFork24Regular />}
+          disabled={isTraceModeActive || isAnalysisModeActive}
+          onClick={() => {
+            if (!isTraceModeActive && !isAnalysisModeActive) {
               onStartTrace();
               onClose();
-            }}
-          >
-            Trace Levels
-          </MenuItem>
-        )}
+            }
+          }}
+        >
+          Trace Levels
+        </MenuItem>
 
-        {/* Find Path - only available when not in trace mode */}
-        {!isTraceModeActive && onStartPathFinding && (
+        {/* Find Path - grayed out in trace/analysis mode */}
+        {onStartPathFinding && (
           <MenuItem
             icon={<ArrowRouting24Regular />}
+            disabled={isTraceModeActive || isAnalysisModeActive}
             onClick={() => {
-              onStartPathFinding();
-              onClose();
+              if (!isTraceModeActive && !isAnalysisModeActive) {
+                onStartPathFinding();
+                onClose();
+              }
             }}
           >
-            Find path to...
+            Find path to…
           </MenuItem>
         )}
 

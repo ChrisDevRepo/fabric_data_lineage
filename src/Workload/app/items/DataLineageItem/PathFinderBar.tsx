@@ -12,7 +12,6 @@ import {
 } from '@fluentui/react-components';
 import {
   Dismiss24Regular,
-  ArrowRight16Regular,
 } from '@fluentui/react-icons';
 import { DataNode } from './types';
 import { filterSuggestions, AutocompleteNode } from './autocomplete';
@@ -82,7 +81,7 @@ export function PathFinderBar({
 
     const found = onFindPath(selectedTargetId);
     if (!found) {
-      setError('No path found between these nodes');
+      setError('No path found between these nodes in either direction');
     }
   }, [selectedTargetId, onFindPath]);
 
@@ -96,12 +95,12 @@ export function PathFinderBar({
         flexWrap: 'wrap',
       }}
     >
-      <Text size={200} weight="medium">From:</Text>
+      <Text size={200} weight="medium">Path:</Text>
       <Text size={200} weight="semibold" style={{ fontFamily: 'var(--fontFamilyMonospace)' }}>
         {sourceNodeName}
       </Text>
-      <ArrowRight16Regular />
-      <Text size={200} weight="medium">To:</Text>
+      <Text size={200} style={{ color: 'var(--colorNeutralForeground3)', flexShrink: 0 }}>↔</Text>
+      <Text size={200} weight="medium">And:</Text>
       <div style={{ position: 'relative', minWidth: '220px' }}>
         <Input
           ref={inputRef}

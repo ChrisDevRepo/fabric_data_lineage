@@ -15,14 +15,15 @@
 
 import React, { useRef, useCallback } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
-import { Button, Spinner, Text, tokens } from '@fluentui/react-components';
+import { Spinner, Text, tokens } from '@fluentui/react-components';
 import {
   Code24Regular,
   Table24Regular,
-  DocumentError24Regular,
-  ArrowClockwise24Regular,
 } from '@fluentui/react-icons';
 import { MONACO_EDITOR_OPTIONS } from './monacoConfig';
+
+/** Reason for showing an empty placeholder instead of editor content */
+export type DDLEmptyReason = 'idle' | 'not-found' | 'table';
 
 export interface DDLViewerProps {
   /** DDL text to display */
@@ -35,10 +36,10 @@ export interface DDLViewerProps {
   schemaName?: string;
   /** Whether DDL is currently loading */
   isLoading?: boolean;
-  /** Error message if DDL failed to load */
+  /** Error message if DDL failed to load — rendered as SQL comments inside Monaco */
   error?: string | null;
-  /** Callback for retry button (shown on error) */
-  onRetry?: () => void;
+  /** Reason to show an empty placeholder (no editor); ignored when ddlText or error is set */
+  emptyReason?: DDLEmptyReason;
   /** Height of the editor (default: 100%) */
   height?: string | number;
   /** Show header with object info */
@@ -54,7 +55,7 @@ export function DDLViewer({
   schemaName,
   isLoading = false,
   error = null,
-  onRetry,
+  emptyReason = 'idle',
   height = '100%',
   showHeader = true,
   onEditorReady,
@@ -74,10 +75,16 @@ export function DDLViewer({
     onEditorReady?.(editor);
   }, [onEditorReady]);
 
-  // Determine if this object type has DDL
-  const hasDdlType =
-    objectType &&
-    ['View', 'Stored Procedure', 'Function'].includes(objectType);
+  // Build the value shown in Monaco — errors rendered as SQL comment block
+  const editorValue = error
+    ? [
+        '-- ⚠ Error loading DDL',
+        '--',
+        ...error.split('\n').map((line) => `-- ${line}`),
+        '--',
+        '-- Use the Retry button in the toolbar to try again.',
+      ].join('\n')
+    : ddlText ?? '';
 
   // Render loading state
   if (isLoading) {
@@ -97,8 +104,8 @@ export function DDLViewer({
     );
   }
 
-  // Render error state
-  if (error) {
+  // Render empty state (no DDL and no error)
+  if (!ddlText && !error) {
     return (
       <div
         style={{
@@ -111,61 +118,7 @@ export function DDLViewer({
           padding: tokens.spacingVerticalL,
         }}
       >
-        <DocumentError24Regular
-          style={{
-            fontSize: 48,
-            color: tokens.colorPaletteRedForeground1,
-            marginBottom: tokens.spacingVerticalM,
-          }}
-        />
-        <Text
-          weight="semibold"
-          style={{ color: tokens.colorPaletteRedForeground1 }}
-        >
-          Failed to load DDL
-        </Text>
-        <Text
-          size={200}
-          style={{
-            color: tokens.colorNeutralForeground3,
-            marginTop: tokens.spacingVerticalS,
-            textAlign: 'center',
-          }}
-        >
-          {error}
-        </Text>
-        {onRetry && (
-          <Button
-            appearance="primary"
-            icon={<ArrowClockwise24Regular />}
-            onClick={onRetry}
-            style={{ marginTop: tokens.spacingVerticalL }}
-          >
-            Retry
-          </Button>
-        )}
-      </div>
-    );
-  }
-
-  // Render empty state (no DDL)
-  if (!ddlText) {
-    // Different message for Tables vs objects without DDL
-    const isTable = objectType === 'Table';
-
-    return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: typeof height === 'number' ? `${height}px` : height,
-          backgroundColor: tokens.colorNeutralBackground2,
-          padding: tokens.spacingVerticalL,
-        }}
-      >
-        {isTable ? (
+        {emptyReason === 'table' ? (
           <>
             <Table24Regular
               style={{
@@ -193,7 +146,7 @@ export function DDLViewer({
               DDL is available for Views, Stored Procedures, and Functions.
             </Text>
           </>
-        ) : hasDdlType ? (
+        ) : emptyReason === 'not-found' ? (
           <>
             <Code24Regular
               style={{
@@ -206,16 +159,17 @@ export function DDLViewer({
               weight="semibold"
               style={{ color: tokens.colorNeutralForeground2 }}
             >
-              No DDL Available
+              No definition found
             </Text>
             <Text
               size={200}
               style={{
                 color: tokens.colorNeutralForeground3,
                 marginTop: tokens.spacingVerticalS,
+                textAlign: 'center',
               }}
             >
-              Select an object to view its definition.
+              The definition could not be retrieved for this object.
             </Text>
           </>
         ) : (
@@ -231,7 +185,7 @@ export function DDLViewer({
               weight="semibold"
               style={{ color: tokens.colorNeutralForeground2 }}
             >
-              Select an Object
+              No object selected
             </Text>
             <Text
               size={200}
@@ -240,7 +194,7 @@ export function DDLViewer({
                 marginTop: tokens.spacingVerticalS,
               }}
             >
-              Click a search result to view its DDL definition.
+              Select an object to view its definition.
             </Text>
           </>
         )}
@@ -301,7 +255,7 @@ export function DDLViewer({
         <Editor
           height="100%"
           language="sql"
-          value={ddlText}
+          value={editorValue}
           options={MONACO_EDITOR_OPTIONS}
           onMount={handleEditorMount}
           theme="vs" // TODO: Detect Fabric theme for dark mode support

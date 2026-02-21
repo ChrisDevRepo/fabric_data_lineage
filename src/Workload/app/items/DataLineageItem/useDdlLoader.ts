@@ -22,6 +22,8 @@ export interface DdlLoaderState {
   isLoading: boolean;
   error: string | null;
   objectId: number | null;
+  /** True once a fetch has been attempted (even if it returned null) */
+  wasAttempted: boolean;
 }
 
 export interface DdlLoaderActions {
@@ -40,6 +42,7 @@ export function useDdlLoader(service: LineageService | null): UseDdlLoaderResult
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [objectId, setObjectId] = useState<number | null>(null);
+  const [wasAttempted, setWasAttempted] = useState(false);
 
   // Store last request params for retry
   const lastRequestRef = useRef<{ objectId: number; sourceId?: number } | null>(null);
@@ -57,6 +60,7 @@ export function useDdlLoader(service: LineageService | null): UseDdlLoaderResult
       // Store for retry
       lastRequestRef.current = { objectId: objId, sourceId };
       setObjectId(objId);
+      setWasAttempted(true);
       setIsLoading(true);
       setError(null);
       setDdlText(null);
@@ -108,6 +112,7 @@ export function useDdlLoader(service: LineageService | null): UseDdlLoaderResult
     setIsLoading(false);
     setError(null);
     setObjectId(null);
+    setWasAttempted(false);
     lastRequestRef.current = null;
   }, []);
 
@@ -116,6 +121,7 @@ export function useDdlLoader(service: LineageService | null): UseDdlLoaderResult
     isLoading,
     error,
     objectId,
+    wasAttempted,
     loadDdl,
     retry,
     clear,

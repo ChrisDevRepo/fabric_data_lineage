@@ -54,9 +54,11 @@ interface LineageToolbarProps {
   dataModelTypes?: DataModelTypeRule[];
   /** Default trace levels for immediate trace from search results */
   defaultTraceLevels?: { upstream: number; downstream: number };
+  /** When true, trace icon in search results is grayed out (trace/analysis mode active) */
+  isRestrictedMode?: boolean;
 }
 
-export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub, trace, excludedCount = 0, dataModelTypes = [], defaultTraceLevels }: LineageToolbarProps) {
+export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub, trace, excludedCount = 0, dataModelTypes = [], defaultTraceLevels, isRestrictedMode = false }: LineageToolbarProps) {
   const {
     filterConfig,
     availableSchemas,
@@ -182,14 +184,17 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Count for type filter badge (object types + data model types + external types)
-  // Only count selected items that exist in available lists (avoid stale state issues)
-  const totalTypeCount = availableObjectTypes.length + availableDataModelTypes.length + availableExternalTypes.length;
+  // Badge count: External sub-types are sub-items of the External object type checkbox
+  // and don't add to the count separately. The indeterminate checkbox state shows partial sub-selection.
+  // hasTypeFilter also turns true when External is checked but sub-types are partially selected.
+  const totalTypeCount = availableObjectTypes.length + availableDataModelTypes.length;
   const validSelectedObjectTypes = filterConfig.selectedObjectTypes.filter(t => availableObjectTypes.includes(t));
   const validSelectedDataModelTypes = selectedDataModelTypes.filter(t => availableDataModelTypes.includes(t));
-  const validSelectedExternalTypes = selectedExternalTypes.filter(t => availableExternalTypes.includes(t));
-  const selectedTypeCount = validSelectedObjectTypes.length + validSelectedDataModelTypes.length + validSelectedExternalTypes.length;
-  const hasTypeFilter = selectedTypeCount < totalTypeCount;
+  const selectedTypeCount = validSelectedObjectTypes.length + validSelectedDataModelTypes.length;
+  const isExternalSubFiltered = filterConfig.selectedObjectTypes.includes('External') &&
+    availableExternalTypes.length > 0 &&
+    selectedExternalTypes.length < availableExternalTypes.length;
+  const hasTypeFilter = selectedTypeCount < totalTypeCount || isExternalSubFiltered;
 
   const activeFilterCount =
     (filterConfig.selectedSchemas.length < availableSchemas.length ? 1 : 0) +
@@ -247,12 +252,13 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
                     </Text>
                   </div>
                   {trace && node.object_type !== 'External' && (
-                    <Tooltip content="Trace lineage from this node" relationship="label">
+                    <Tooltip content={isRestrictedMode ? "Exit trace/analysis mode to start a new trace" : "Trace lineage from this node"} relationship="label">
                       <Button
                         size="small"
                         appearance="subtle"
                         icon={<BranchFork24Regular />}
                         onClick={(e: React.MouseEvent) => handleStartTrace(node, e)}
+                        disabled={isRestrictedMode}
                         className="lineage-toolbar__search-result-trace"
                       />
                     </Tooltip>
@@ -273,7 +279,7 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
           <PopoverTrigger disableButtonEnhancement>
             <Tooltip content="Filter by schema" relationship="label">
               <ToolbarButton
-                appearance={filterConfig.selectedSchemas.length < availableSchemas.length ? 'primary' : 'subtle'}
+                appearance="subtle"
               >
                 Schemas
                 <Badge
@@ -336,7 +342,7 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
           <PopoverTrigger disableButtonEnhancement>
             <Tooltip content="Filter by type" relationship="label">
               <ToolbarButton
-                appearance={hasTypeFilter ? 'primary' : 'subtle'}
+                appearance="subtle"
               >
                 Types
                 <Badge
@@ -359,20 +365,56 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
               </div>
             </div>
 
-            {/* Object Types Section */}
+            {/* Object Types Section — External has indented sub-type checkboxes */}
             <div className="lineage-toolbar__popover-section">
               <Text size={200} weight="semibold" className="lineage-toolbar__section-header">
                 OBJECT TYPES
               </Text>
               <div className="lineage-toolbar__popover-list">
-                {availableObjectTypes.map(type => (
-                  <Checkbox
-                    key={type}
-                    label={type}
-                    checked={filterConfig.selectedObjectTypes.includes(type)}
-                    onChange={(_, data) => handleTypeChange(type, data.checked as boolean)}
-                  />
-                ))}
+                {availableObjectTypes.map(type => {
+                  if (type === 'External' && availableExternalTypes.length > 0) {
+                    const isExternalChecked = filterConfig.selectedObjectTypes.includes('External');
+                    const allSubSelected = selectedExternalTypes.length === availableExternalTypes.length;
+                    const someSubSelected = selectedExternalTypes.length > 0 && !allSubSelected;
+                    return (
+                      <React.Fragment key={type}>
+                        <Checkbox
+                          label="External"
+                          checked={isExternalChecked && allSubSelected ? true : isExternalChecked && someSubSelected ? 'mixed' : false}
+                          onChange={(_, data) => {
+                            if (data.checked) {
+                              if (!filterConfig.selectedObjectTypes.includes('External')) {
+                                handleTypeChange('External', true);
+                              }
+                              selectAllExternalTypes();
+                            } else {
+                              handleTypeChange('External', false);
+                            }
+                          }}
+                        />
+                        <div className="lineage-toolbar__external-subtypes">
+                          {availableExternalTypes.map(extType => (
+                            <Checkbox
+                              key={extType}
+                              label={EXTERNAL_TYPE_LABELS[extType]}
+                              checked={isExternalChecked && selectedExternalTypes.includes(extType)}
+                              disabled={!isExternalChecked}
+                              onChange={(_, data) => handleExternalTypeChange(extType, data.checked as boolean)}
+                            />
+                          ))}
+                        </div>
+                      </React.Fragment>
+                    );
+                  }
+                  return (
+                    <Checkbox
+                      key={type}
+                      label={type}
+                      checked={filterConfig.selectedObjectTypes.includes(type)}
+                      onChange={(_, data) => handleTypeChange(type, data.checked as boolean)}
+                    />
+                  );
+                })}
               </div>
             </div>
 
@@ -400,29 +442,6 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
               </div>
             )}
 
-            {/* Divider before external types */}
-            {availableExternalTypes.length > 0 && (
-              <div className="lineage-toolbar__popover-divider" />
-            )}
-
-            {/* External Types Section */}
-            {availableExternalTypes.length > 0 && (
-              <div className="lineage-toolbar__popover-section">
-                <Text size={200} weight="semibold" className="lineage-toolbar__section-header">
-                  EXTERNAL TYPES
-                </Text>
-                <div className="lineage-toolbar__popover-list">
-                  {availableExternalTypes.map(type => (
-                    <Checkbox
-                      key={type}
-                      label={EXTERNAL_TYPE_LABELS[type]}
-                      checked={selectedExternalTypes.includes(type)}
-                      onChange={(_, data) => handleExternalTypeChange(type, data.checked as boolean)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </PopoverSurface>
         </Popover>
 

@@ -77,7 +77,7 @@ export interface UseLineageFiltersResult {
   selectedExternalTypes: ExternalRefType[];
 }
 
-const ALL_OBJECT_TYPES: ObjectType[] = ['Table', 'View', 'Stored Procedure', 'Function'];
+const ALL_OBJECT_TYPES: ObjectType[] = ['Table', 'View', 'Stored Procedure', 'Function', 'External'];
 
 /**
  * Initial filter options - can be provided to initialize state from saved preferences
@@ -457,10 +457,10 @@ export function useLineageFilters(
       result = result.filter(n => n.is_external || filterConfig.selectedSchemas.includes(n.schema));
     }
 
-    // Filter by object type
-    // Note: External objects are NOT filtered by object type - they have their own filter (EXTERNAL TYPES)
+    // Filter by object type (Table / View / SP / Function / External).
+    // External is now a first-class peer type — deselecting it hides all external nodes.
     if (filterConfig.selectedObjectTypes.length < availableObjectTypes.length) {
-      result = result.filter(n => n.is_external || filterConfig.selectedObjectTypes.includes(n.object_type));
+      result = result.filter(n => filterConfig.selectedObjectTypes.includes(n.object_type as ObjectType));
     }
 
     // Filter by data model type (using pre-computed classifications)
@@ -470,19 +470,19 @@ export function useLineageFilters(
     // 3. Available types exist
     // Note: When selectedDataModelTypes is empty (uninitialized), we show all nodes
     // Note: Data model type filter only applies to LOCAL objects (non-external)
+    // Filter by data model type.
+    // External objects classify as 'Other' (their names won't match user-defined patterns),
+    // so deselecting 'Other' also hides external objects — consistent AND semantics.
     if (selectedDataModelTypes.length > 0 && selectedDataModelTypes.length < availableDataModelTypes.length && availableDataModelTypes.length > 0) {
       result = result.filter(n => {
-        // External objects are not classified by data model type
-        if (n.is_external) return true;
         const classification = nodeClassifications.get(n.id);
-        return classification && selectedDataModelTypes.includes(classification);
+        return classification !== undefined && selectedDataModelTypes.includes(classification);
       });
     }
 
-    // Filter by external type (FILE, OTHER_DB, LINK)
-    // Only filter external objects - local objects are always included
-    // When no external types are selected, hide all external objects
-    if (availableExternalTypes.length > 0) {
+    // External sub-type filter (FILE / OTHER_DB / LINK) — sub-items under the External checkbox.
+    // Only runs when External is selected in object types; refines which external nodes appear.
+    if (filterConfig.selectedObjectTypes.includes('External') && availableExternalTypes.length > 0) {
       if (selectedExternalTypes.length === 0) {
         // Hide all external objects
         result = result.filter(n => !n.is_external);
