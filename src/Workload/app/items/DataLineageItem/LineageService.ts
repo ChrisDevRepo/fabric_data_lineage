@@ -874,34 +874,20 @@ export class LineageService {
    * @param sourceId - Optional source database ID
    * @returns DDL text or null if not found
    */
-  async getDdlForObject(objectId: number, sourceId?: number): Promise<string | null> {
-    // Use getDefinitions to fetch single object's DDL
-    // Build query dynamically - only include source_id filter if provided
-    // (passing null to eq filter means "WHERE source_id IS NULL" which matches nothing)
-    const query = sourceId !== undefined
-      ? `
-        query GetDdlForObject($object_id: Int!, $source_id: Int!) {
-          vw_definitions(filter: { object_id: { eq: $object_id }, source_id: { eq: $source_id } }, first: 1) {
-            items {
-              definition
-            }
+  async getDdlForObject(objectId: number, sourceId: number): Promise<string | null> {
+    // sourceId is required - the graph only loads data for the active source,
+    // so DDL must always be fetched from the same source the node belongs to.
+    const query = `
+      query GetDdlForObject($object_id: Int!, $source_id: Int!) {
+        vw_definitions(filter: { object_id: { eq: $object_id }, source_id: { eq: $source_id } }, first: 1) {
+          items {
+            definition
           }
         }
-      `
-      : `
-        query GetDdlForObject($object_id: Int!) {
-          vw_definitions(filter: { object_id: { eq: $object_id } }, first: 1) {
-            items {
-              definition
-            }
-          }
-        }
-      `;
+      }
+    `;
 
-    const variables: Record<string, number> = { object_id: objectId };
-    if (sourceId !== undefined) {
-      variables.source_id = sourceId;
-    }
+    const variables: Record<string, number> = { object_id: objectId, source_id: sourceId };
 
     const result = await this.executeQuery<{
       vw_definitions: { items: Array<{ definition: string | null }> };

@@ -91,6 +91,7 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
 
   const [schemaPopoverOpen, setSchemaPopoverOpen] = useState(false);
   const [typePopoverOpen, setTypePopoverOpen] = useState(false);
+  const [isExternalExpanded, setIsExternalExpanded] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -378,31 +379,51 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
                     const someSubSelected = selectedExternalTypes.length > 0 && !allSubSelected;
                     return (
                       <React.Fragment key={type}>
-                        <Checkbox
-                          label="External"
-                          checked={isExternalChecked && allSubSelected ? true : isExternalChecked && someSubSelected ? 'mixed' : false}
-                          onChange={(_, data) => {
-                            if (data.checked) {
-                              if (!filterConfig.selectedObjectTypes.includes('External')) {
-                                handleTypeChange('External', true);
+                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                          <Checkbox
+                            label="External"
+                            checked={isExternalChecked && allSubSelected ? true : isExternalChecked && someSubSelected ? 'mixed' : false}
+                            onChange={(_, data) => {
+                              if (data.checked) {
+                                if (!filterConfig.selectedObjectTypes.includes('External')) {
+                                  handleTypeChange('External', true);
+                                }
+                                selectAllExternalTypes();
+                              } else {
+                                handleTypeChange('External', false);
                               }
-                              selectAllExternalTypes();
-                            } else {
-                              handleTypeChange('External', false);
+                            }}
+                            style={{ flex: 1 }}
+                          />
+                          <Button
+                            size="small"
+                            appearance="subtle"
+                            icon={
+                              <ChevronDown16Regular
+                                style={{
+                                  transform: isExternalExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                                  transition: 'transform 0.15s',
+                                }}
+                              />
                             }
-                          }}
-                        />
-                        <div className="lineage-toolbar__external-subtypes">
-                          {availableExternalTypes.map(extType => (
-                            <Checkbox
-                              key={extType}
-                              label={EXTERNAL_TYPE_LABELS[extType]}
-                              checked={isExternalChecked && selectedExternalTypes.includes(extType)}
-                              disabled={!isExternalChecked}
-                              onChange={(_, data) => handleExternalTypeChange(extType, data.checked as boolean)}
-                            />
-                          ))}
+                            onClick={() => setIsExternalExpanded(v => !v)}
+                            aria-label={isExternalExpanded ? 'Collapse external types' : 'Expand external types'}
+                            style={{ minWidth: 24, padding: 0 }}
+                          />
                         </div>
+                        {isExternalExpanded && (
+                          <div className="lineage-toolbar__external-subtypes">
+                            {availableExternalTypes.map(extType => (
+                              <Checkbox
+                                key={extType}
+                                label={EXTERNAL_TYPE_LABELS[extType]}
+                                checked={isExternalChecked && selectedExternalTypes.includes(extType)}
+                                disabled={!isExternalChecked}
+                                onChange={(_, data) => handleExternalTypeChange(extType, data.checked as boolean)}
+                              />
+                            ))}
+                          </div>
+                        )}
                       </React.Fragment>
                     );
                   }

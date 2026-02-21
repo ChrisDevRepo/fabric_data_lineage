@@ -56,13 +56,15 @@ export function DDLViewerPanel({ node, isOpen, onClose, service, sourceId, isDem
   // Load DDL when node changes
   useEffect(() => {
     if (isOpen && node && service) {
-      loadDdl(node.objectId, sourceId);
+      // Guard: never query without a sourceId — would return wrong/no results
+      if (!isDemo && sourceId === undefined) return;
+      loadDdl(node.objectId, sourceId as number);
     }
     // Clear state when panel closes
     if (!isOpen) {
       clear();
     }
-  }, [isOpen, node?.objectId, sourceId, service, loadDdl, clear]);
+  }, [isOpen, node?.objectId, sourceId, service, loadDdl, clear, isDemo]);
 
   // Store editor reference when DDLViewer mounts Monaco
   const handleEditorReady = useCallback((editor: any) => {

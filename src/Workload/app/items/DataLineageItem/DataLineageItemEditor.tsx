@@ -124,8 +124,10 @@ export function DataLineageItemEditor(props: PageProps) {
   const { pathname, search } = location;
 
   // Load lineage data from GraphQL with caching and retry
+  // sourceId MUST match the active dropdown selection - drives graph, DDL viewer and detail search
   // If useSampleData is true, loads demo data from static JSON instead
   const loadLineageData = useCallback(async (
+    sourceId?: number,
     endpoint?: string,
     options?: { skipCache?: boolean; isBackgroundRefresh?: boolean }
   ) => {
@@ -176,6 +178,9 @@ export function DataLineageItemEditor(props: PageProps) {
     }
     const cache = cacheServiceRef.current;
 
+    // Sync cache key to active source so each DB has its own cache slot
+    cache.setSourceId(sourceId);
+
     // Check cache first (unless skipping or background refresh)
     if (!skipCache && !isBackgroundRefresh) {
       const cachedData = cache.get(graphqlEndpoint);
@@ -192,7 +197,7 @@ export function DataLineageItemEditor(props: PageProps) {
         // Optionally refresh in background (stale-while-revalidate)
         if (metadata?.isStale) {
           // Fire and forget background refresh
-          loadLineageData(endpoint, { isBackgroundRefresh: true });
+          loadLineageData(sourceId, endpoint, { isBackgroundRefresh: true });
         }
 
         return { success: true, count: cachedData.length, fromCache: true };
@@ -221,7 +226,7 @@ export function DataLineageItemEditor(props: PageProps) {
         });
       }
 
-      const data = await service.getLineageData();
+      const data = await service.getLineageData(sourceId);
 
       // Update state
       setLineageData(data);
@@ -270,6 +275,7 @@ export function DataLineageItemEditor(props: PageProps) {
     if (currentDefinition.useSampleData) {
       setSources([DEMO_SOURCE]);
       setActiveSourceId(DEMO_SOURCE.source_id);
+      await loadLineageData(DEMO_SOURCE.source_id);
       return;
     }
 
@@ -291,6 +297,7 @@ export function DataLineageItemEditor(props: PageProps) {
       const activeSource = sortedSources.find(s => s.is_active);
       if (activeSource) {
         setActiveSourceId(activeSource.source_id);
+        await loadLineageData(activeSource.source_id);
       } else if (sortedSources.length > 0) {
         // No active source, call SP to set first alphabetical as active
         await service.setActiveSource();
@@ -299,6 +306,9 @@ export function DataLineageItemEditor(props: PageProps) {
         const newActiveSource = updatedSources.find(s => s.is_active);
         setSources(updatedSources.sort((a, b) => a.database_name.localeCompare(b.database_name)));
         setActiveSourceId(newActiveSource?.source_id);
+        if (newActiveSource) {
+          await loadLineageData(newActiveSource.source_id);
+        }
       }
     } catch (error) {
       console.error('Failed to load sources:', error);
@@ -306,7 +316,7 @@ export function DataLineageItemEditor(props: PageProps) {
     } finally {
       setIsLoadingSources(false);
     }
-  }, [workloadClient, currentDefinition.graphqlEndpoint, currentDefinition.useSampleData]);
+  }, [workloadClient, currentDefinition.graphqlEndpoint, currentDefinition.useSampleData, loadLineageData]);
 
   // Handle database change from dropdown
   // CRITICAL: Server update MUST succeed before UI changes to keep dropdown/graph in sync
@@ -358,8 +368,8 @@ export function DataLineageItemEditor(props: PageProps) {
 
     setCacheMetadata(null);
 
-    // STEP 3: Load data for new source
-    const result = await loadLineageData();
+    // STEP 3: Load data for new source - pass the new sourceId explicitly
+    const result = await loadLineageData(sourceId);
 
     if (result.success) {
       callNotificationOpen(
@@ -647,7 +657,7 @@ export function DataLineageItemEditor(props: PageProps) {
     }));
 
     // Skip cache when user explicitly clicks refresh
-    const result = await loadLineageData(undefined, { skipCache: true });
+    const result = await loadLineageData(activeSourceId, undefined, { skipCache: true });
 
     if (result.success) {
       setSaveStatus(SaveStatus.NotSaved);
@@ -674,8 +684,8 @@ export function DataLineageItemEditor(props: PageProps) {
   const handleRetry = useCallback(async () => {
     setConnectionPhase(ConnectionPhase.Idle);
     setDataLoadError(null);
-    await loadLineageData(undefined, { skipCache: true });
-  }, [loadLineageData]);
+    await loadLineageData(activeSourceId, undefined, { skipCache: true });
+  }, [loadLineageData, activeSourceId]);
 
 
   // Fit view handler (delegates to graph controls)
@@ -791,24 +801,15 @@ export function DataLineageItemEditor(props: PageProps) {
   // Check if save is enabled
   const isSaveEnabled = saveStatus !== SaveStatus.Saved && saveStatus !== SaveStatus.Saving;
 
-  // Load sources on initial mount (for database dropdown)
-  // Uses hasAttemptedLoadSources flag to prevent infinite loop when API fails
+  // Single boot effect: loadSources resolves the active sourceId then calls loadLineageData(sourceId)
+  // Both flags set together so isEmptyData correctly reflects completion state
   useEffect(() => {
     if (!isLoading && !hasAttemptedLoadSources && !isLoadingSources) {
       setHasAttemptedLoadSources(true);
+      setHasAttemptedLoad(true);
       loadSources();
     }
   }, [isLoading, hasAttemptedLoadSources, isLoadingSources, loadSources]);
-
-  // Load data on initial mount (after item is loaded)
-  // Uses hasAttemptedLoad flag to prevent infinite loop when API returns empty data
-  useEffect(() => {
-    if (!isLoading && !hasAttemptedLoad && !isLoadingData) {
-      // Auto-load data from GraphQL on first render
-      setHasAttemptedLoad(true);
-      loadLineageData();
-    }
-  }, [isLoading, hasAttemptedLoad, isLoadingData, loadLineageData]);
 
   // Filter data using exclude patterns from definition
   // Returns { filtered, excludedCount } to show warning badge in toolbar

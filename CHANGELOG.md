@@ -18,6 +18,11 @@ All notable changes to this project are documented here.
 ### Changed
 - **ReactFlow v12** - Upgraded from `reactflow` to `@xyflow/react` v12 (`^12.4.0`)
 
+### Fixed
+- **DDL Viewer sync** - SQL viewer now always uses the source ID matching the active dropdown DB; previously loading data without a source filter caused DDL lookups to fail until the user manually switched databases
+- **Per-source graph loading** - Graph data is now loaded filtered by the active source ID, ensuring the graph and dropdown are always in sync
+- **Per-source cache isolation** - Each database now has its own localStorage cache slot (`_src{id}`), so switching DBs correctly loads/stores separate cached datasets
+
 ## [1.3.3] - 2026-01-11
 
 ### Fixed
