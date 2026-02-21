@@ -131,9 +131,3 @@ export class FilterCacheService {
   }
 }
 
-/**
- * Create a filter cache service for an item
- */
-export function createFilterCacheService(itemId: string, ttlHours?: number): FilterCacheService {
-  return new FilterCacheService(itemId, ttlHours);
-}

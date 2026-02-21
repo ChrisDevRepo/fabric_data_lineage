@@ -8,7 +8,6 @@ import React, { useState, useCallback } from 'react';
 import {
   Button,
   Input,
-  Switch,
   Text,
   ToggleButton,
   Tooltip,
@@ -31,8 +30,6 @@ interface TraceControlsProps {
   onClose: () => void;
   initialUpstream?: number;
   initialDownstream?: number;
-  hideCoWriters?: boolean;
-  onHideCoWritersChange?: (value: boolean) => void;
 }
 
 export function TraceControls({
@@ -41,8 +38,6 @@ export function TraceControls({
   onClose,
   initialUpstream = 3,
   initialDownstream = 3,
-  hideCoWriters = false,
-  onHideCoWritersChange,
 }: TraceControlsProps) {
   const [upstream, setUpstream] = useState(initialUpstream);
   const [downstream, setDownstream] = useState(initialDownstream);
@@ -143,18 +138,6 @@ export function TraceControls({
             </Tooltip>
           </div>
 
-          {/* Co-writer filter toggle */}
-          {onHideCoWritersChange && (
-            <div className="trace-controls__field">
-              <Tooltip content="Hide sibling procedures that write to the same target" relationship="label">
-                <Switch
-                  checked={hideCoWriters}
-                  onChange={(_, data) => onHideCoWritersChange(data.checked)}
-                  label="Hide co-writers"
-                />
-              </Tooltip>
-            </div>
-          )}
         </div>
       </MessageBarBody>
 

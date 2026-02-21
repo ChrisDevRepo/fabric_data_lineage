@@ -19,7 +19,7 @@
     "@ms-fabric/workload-client": "^3.0.0",
     "@reduxjs/toolkit": "^2.6.0",
     "@types/dagre": "^0.7.53",
-    "@xyflow/react": "^12.10.1",
+    "@xyflow/react": "12.4.0",
     "dagre": "^0.8.5",
     "graphology": "^0.26.0",
     "graphology-components": "^1.5.4",

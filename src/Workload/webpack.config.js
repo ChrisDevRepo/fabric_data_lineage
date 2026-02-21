@@ -46,6 +46,10 @@ module.exports = {
                 {
                     from: './app/web.config',
                     to: './web.config',
+                    transform(content) {
+                        // Strip localhost from CSP in production builds
+                        return content.toString().replace(/ http:\/\/localhost:\d+;?/g, '');
+                    },
                 },
             ]
         }),

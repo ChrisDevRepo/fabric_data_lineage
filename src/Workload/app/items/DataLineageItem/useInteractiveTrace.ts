@@ -20,7 +20,6 @@ export interface UseInteractiveTraceResult {
   traceConfig: TraceConfig | null;
   tracedNodeIds: Set<string>;
   tracedEdgeIds: Set<string>;
-  hideCoWriters: boolean;
 
   // Actions
   startTrace: (nodeId: string, nodeName: string) => void;
@@ -28,7 +27,6 @@ export interface UseInteractiveTraceResult {
   applyTrace: (config: Omit<TraceConfig, 'startNodeId'>) => void;
   resetTrace: () => void;
   exitTraceMode: () => void;
-  setHideCoWriters: (value: boolean) => void;
 
   // Path finding
   isPathFindingMode: boolean;
@@ -65,7 +63,14 @@ function findAllPathsBetweenNodes(
 
 /**
  * Find paths in a single direction using BFS
+ * Safety limits prevent OOM on dense/cyclic graphs:
+ * - MAX_QUEUE_SIZE: caps BFS frontier to prevent memory explosion
+ * - MAX_PATHS: stops after finding enough paths
+ * - Set-based cycle detection: O(1) instead of O(n) path.includes()
  */
+const MAX_QUEUE_SIZE = 50_000;
+const MAX_PATHS = 100;
+
 function findDirectionalPaths(
   fromNodeId: string,
   toNodeId: string,
@@ -73,12 +78,18 @@ function findDirectionalPaths(
   direction: 'downstream' | 'upstream'
 ): string[][] {
   const allPaths: string[][] = [];
-  const queue: { id: string; path: string[] }[] = [{ id: fromNodeId, path: [fromNodeId] }];
-  const visited = new Map<string, number>();
+  const queue: { id: string; path: string[]; visited: Set<string> }[] = [
+    { id: fromNodeId, path: [fromNodeId], visited: new Set([fromNodeId]) },
+  ];
+  const globalVisits = new Map<string, number>();
 
   while (queue.length > 0) {
+    // Safety: abort if queue grows too large (dense graph)
+    if (queue.length > MAX_QUEUE_SIZE) break;
+    if (allPaths.length >= MAX_PATHS) break;
+
     const current = queue.shift()!;
-    const { id: currentId, path } = current;
+    const { id: currentId, path, visited } = current;
 
     if (currentId === toNodeId) {
       allPaths.push(path);
@@ -86,18 +97,19 @@ function findDirectionalPaths(
     }
 
     // Limit visits per node to handle cycles
-    const visitCount = visited.get(currentId) || 0;
+    const visitCount = globalVisits.get(currentId) || 0;
     if (visitCount > 3) continue;
-    visited.set(currentId, visitCount + 1);
+    globalVisits.set(currentId, visitCount + 1);
 
-    // Get neighbors based on direction
     const getNeighbors = direction === 'downstream'
       ? (cb: (neighbor: string) => void) => lineageGraph.forEachOutNeighbor(currentId, cb)
       : (cb: (neighbor: string) => void) => lineageGraph.forEachInNeighbor(currentId, cb);
 
     getNeighbors((neighborId) => {
-      if (path.includes(neighborId)) return; // Skip cycles in current path
-      queue.push({ id: neighborId, path: [...path, neighborId] });
+      if (visited.has(neighborId)) return; // O(1) cycle detection
+      const newVisited = new Set(visited);
+      newVisited.add(neighborId);
+      queue.push({ id: neighborId, path: [...path, neighborId], visited: newVisited });
     });
   }
 
@@ -126,59 +138,11 @@ function getTracedEdgeIds(
   return edgeIds;
 }
 
-/**
- * Remove co-writers from trace results.
- * A co-writer is a node that writes to a table the origin also writes to,
- * but does NOT read from that table. These are siblings, not upstream.
- */
-function filterCoWriters(
-  graph: Graph,
-  originId: string,
-  nodeIds: Set<string>,
-  edgeIds: Set<string>
-): { nodeIds: Set<string>; edgeIds: Set<string> } {
-  // 1. Find tables/views the origin writes to (outbound edges to Table/View nodes)
-  const writeTargets = new Set<string>();
-  graph.forEachOutNeighbor(originId, (target) => {
-    const targetType = graph.getNodeAttribute(target, 'object_type');
-    if (targetType === 'Table' || targetType === 'View') {
-      writeTargets.add(target);
-    }
-  });
-  if (writeTargets.size === 0) return { nodeIds, edgeIds };
-
-  // 2. Identify co-writers: write to same table but that table doesn't feed back to them
-  const excluded = new Set<string>();
-  for (const nid of nodeIds) {
-    if (nid === originId) continue;
-    for (const table of writeTargets) {
-      if (graph.hasEdge(nid, table) && !graph.hasEdge(table, nid)) {
-        excluded.add(nid);
-        break;
-      }
-    }
-  }
-  if (excluded.size === 0) return { nodeIds, edgeIds };
-
-  // 3. Remove excluded nodes and rebuild edge set
-  const filteredNodes = new Set<string>();
-  for (const nid of nodeIds) {
-    if (!excluded.has(nid)) filteredNodes.add(nid);
-  }
-  const filteredEdges = new Set<string>();
-  for (const eid of edgeIds) {
-    const [src, tgt] = eid.split('-');
-    if (filteredNodes.has(src) && filteredNodes.has(tgt)) filteredEdges.add(eid);
-  }
-  return { nodeIds: filteredNodes, edgeIds: filteredEdges };
-}
-
 export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceResult {
   const [isTraceModeActive, setIsTraceModeActive] = useState(false);
   const [isTraceFilterApplied, setIsTraceFilterApplied] = useState(false);
   const [traceConfig, setTraceConfig] = useState<TraceConfig | null>(null);
   const [traceStartNode, setTraceStartNode] = useState<{ id: string; name: string } | null>(null);
-  const [hideCoWriters, setHideCoWriters] = useState(false);
 
   // Path finding state
   const [isPathFindingMode, setIsPathFindingMode] = useState(false);
@@ -225,18 +189,10 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
   }, [traceConfig, lineageGraph]);
 
   // Calculate traced edge IDs
-  const rawTracedEdgeIds = useMemo(
+  const tracedEdgeIds = useMemo(
     () => getTracedEdgeIds(tracedNodeIds, lineageGraph),
     [tracedNodeIds, lineageGraph]
   );
-
-  // Apply co-writer filter as post-processing step
-  const { nodeIds: finalTracedNodeIds, edgeIds: tracedEdgeIds } = useMemo(() => {
-    if (!hideCoWriters || !traceConfig?.startNodeId) {
-      return { nodeIds: tracedNodeIds, edgeIds: rawTracedEdgeIds };
-    }
-    return filterCoWriters(lineageGraph, traceConfig.startNodeId, tracedNodeIds, rawTracedEdgeIds);
-  }, [hideCoWriters, traceConfig, tracedNodeIds, rawTracedEdgeIds, lineageGraph]);
 
   // Start trace mode from a node - shows config panel first
   const startTrace = useCallback((nodeId: string, nodeName: string) => {
@@ -335,15 +291,13 @@ export function useInteractiveTrace(lineageGraph: Graph): UseInteractiveTraceRes
     isTraceModeActive,
     isTraceFilterApplied,
     traceConfig,
-    tracedNodeIds: finalTracedNodeIds,
+    tracedNodeIds,
     tracedEdgeIds,
-    hideCoWriters,
     startTrace,
     startTraceImmediate,
     applyTrace,
     resetTrace,
     exitTraceMode,
-    setHideCoWriters,
     isPathFindingMode,
     pathSourceNode,
     startPathFinding,

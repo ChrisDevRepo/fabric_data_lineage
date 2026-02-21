@@ -194,34 +194,62 @@ export function analyzeLongestPath(graph: Graph, minNodes: number = 5, maxChains
     return { type: 'longest-path', groups: [], summary: 'No nodes in graph' };
   }
 
-  // DFS + memoization: compute longest downstream depth for each node
+  // Iterative DFS + memoization: compute longest downstream depth for each node
+  // Uses explicit stack to avoid stack overflow on deep graphs
   const depth = new Map<string, number>();
   const successor = new Map<string, string>();
-  const visiting = new Set<string>();
 
-  function dfsLP(node: string): number {
-    if (depth.has(node)) return depth.get(node)!;
-    if (visiting.has(node)) return 0; // cycle guard
-    visiting.add(node);
+  const MAX_DEPTH = 500;
 
-    let maxDown = 0;
-    let bestNext: string | null = null;
+  graph.forEachNode((startId) => {
+    if (depth.has(startId)) return;
 
-    graph.forEachOutNeighbor(node, (neighbor) => {
-      const d = dfsLP(neighbor) + 1;
-      if (d > maxDown) {
-        maxDown = d;
-        bestNext = neighbor;
+    const stack: { id: string; phase: 'enter' | 'exit' }[] = [{ id: startId, phase: 'enter' }];
+    const visiting = new Set<string>();
+
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1];
+
+      if (frame.phase === 'enter') {
+        if (depth.has(frame.id) || visiting.has(frame.id)) {
+          stack.pop();
+          continue;
+        }
+        visiting.add(frame.id);
+        frame.phase = 'exit';
+
+        // Push unvisited children (reverse order so first child is processed first)
+        const children: string[] = [];
+        graph.forEachOutNeighbor(frame.id, (neighbor) => {
+          if (!depth.has(neighbor) && !visiting.has(neighbor)) {
+            children.push(neighbor);
+          }
+        });
+        for (let i = children.length - 1; i >= 0; i--) {
+          if (stack.length < MAX_DEPTH) {
+            stack.push({ id: children[i], phase: 'enter' });
+          }
+        }
+      } else {
+        // Exit phase: all children processed, compute depth
+        stack.pop();
+        visiting.delete(frame.id);
+
+        let maxDown = 0;
+        let bestNext: string | null = null;
+        graph.forEachOutNeighbor(frame.id, (neighbor) => {
+          const d = (depth.get(neighbor) ?? 0) + 1;
+          if (d > maxDown) {
+            maxDown = d;
+            bestNext = neighbor;
+          }
+        });
+
+        depth.set(frame.id, maxDown);
+        if (bestNext) successor.set(frame.id, bestNext);
       }
-    });
-
-    visiting.delete(node);
-    depth.set(node, maxDown);
-    if (bestNext) successor.set(node, bestNext);
-    return maxDown;
-  }
-
-  graph.forEachNode((id) => dfsLP(id));
+    }
+  });
 
   // Collect root nodes and reconstruct chains from those with deepest paths
   const roots: Array<{ id: string; depth: number }> = [];

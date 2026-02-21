@@ -18,7 +18,6 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 ### Visual Encoding
 
 - **Schema Colors** - Automatic coloring by schema
-- **Data Model Icons** - Diamond (Dim), Square (Fact), Circle (Other)
 - **External Objects** - Dashed border, link badge
 - **Legend** - Collapsible schema color legend
 
@@ -37,7 +36,8 @@ Interactive directed graph using ReactFlow with Dagre hierarchical layout.
 |--------|--------|
 | Click | Highlight node + neighbors |
 | Double-click | Quick trace (uses default levels from Settings) |
-| Right-click | Context menu: Trace, View SQL |
+| Right-click node | Context menu: Trace, View SQL, Copy Qualified Name |
+| Right-click header | Shows in/out degree counts (↑/↓) |
 | Background click | Reset highlighting |
 
 ## Trace Mode
@@ -72,9 +72,9 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 
 | Tab | Options |
 |-----|---------|
-| Connection | Demo Mode toggle, GraphQL endpoint, Test Connection |
+| Connection | Demo Mode toggle, GraphQL endpoint, Test Connection, Clear Cache |
 | Data Model | Classification types/patterns, Exclude patterns |
-| Preferences | Layout direction, Minimap, Controls visibility, Edge type, Remember Filters, Default trace levels |
+| Preferences | Layout direction (LR/TB), Minimap, Controls visibility, Edge type, Trace edge animation, Click edge animation, Rank separation, Node separation, Remember Filters, Default trace levels (upstream/downstream), Analysis thresholds (Hub min. degree, Island max. size, Chain min. nodes) |
 
 ## Ribbon Actions
 
@@ -86,9 +86,32 @@ Use `*` as wildcard: `staging*` (starts with), `*_temp` (ends with), `*test*` (c
 | Fit View | Auto-fit viewport |
 | Expand | Toggle fullscreen mode |
 | Detail Search | Full-text DDL search |
-| Export | Save graph as image |
+| Analyze | Dropdown: Islands, Hubs, Orphans, Longest Path, Cycles |
+| Export | Save graph as image (PNG, JPEG, Draw.io) |
 | Help | Open help panel |
 | Database | Switch active source |
+
+## Graph Analysis
+
+Access via ribbon **Analyze** dropdown. Results appear in the Analysis Sidebar with group highlighting.
+
+| Type | Algorithm | Description |
+|------|-----------|-------------|
+| **Islands** | Connected components | Small disconnected subgraphs (≤ island max. size) |
+| **Hubs** | Degree | High-degree nodes (≥ hub min. degree) |
+| **Orphans** | Degree = 0 | Isolated nodes with no connections |
+| **Longest Path** | BFS from sources | Deepest dependency chains (≥ chain min. nodes) |
+| **Cycles** | Strongly-connected components | Circular dependencies |
+
+Thresholds are configurable in **Settings → Preferences → Analysis Thresholds**.
+
+## Export
+
+| Format | Options |
+|--------|---------|
+| **PNG** | Optional legend, high-resolution (2x) |
+| **JPEG** | Optional legend, high-resolution (2x) |
+| **Draw.io** | Schema colors + legend auto-included, editable in draw.io / Diagrams.net |
 
 ## Troubleshooting
 

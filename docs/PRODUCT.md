@@ -25,7 +25,8 @@ Fabric workload providing interactive graph visualization for analyzing object d
 | **DDL Search** | Full-text search with syntax-highlighted viewer. |
 | **Multi-Database** | Switch between source DWHs. Single deployment. |
 | **Filtering** | Schema, type, data model classification, exclude patterns. |
-| **Export** | Save graph as image. |
+| **Graph Analysis** | Detect Islands, Hubs, Orphans, Longest Paths, and Cycles with one click. Results highlight in the graph. |
+| **Export** | Save graph as PNG, JPEG, or Draw.io diagram. |
 
 ---
 
@@ -73,7 +74,7 @@ React Frontend (ReactFlow)
 
 | Component | Technology |
 |-----------|------------|
-| Frontend | React 18, ReactFlow, Fluent UI v9 |
+| Frontend | React 18, ReactFlow v12 (`@xyflow/react`), Fluent UI v9 |
 | Backend | Fabric SQL Database, GraphQL API |
 | Parsing | Python Notebook |
 | SDK | Microsoft Fabric Extensibility Toolkit |

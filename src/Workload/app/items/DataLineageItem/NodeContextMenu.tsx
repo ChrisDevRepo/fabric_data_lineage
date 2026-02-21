@@ -142,7 +142,7 @@ export function NodeContextMenu({
               onClose();
             }}
           >
-            Trace lineage from here
+            Trace Levels
           </MenuItem>
         )}
 
@@ -191,7 +191,9 @@ export function NodeContextMenu({
         <MenuItem
           icon={<Copy24Regular />}
           onClick={() => {
-            navigator.clipboard.writeText(`[${schemaName}].[${nodeName}]`);
+            navigator.clipboard.writeText(`[${schemaName}].[${nodeName}]`).catch((err) => {
+              console.error('Failed to copy to clipboard:', err);
+            });
             onClose();
           }}
         >

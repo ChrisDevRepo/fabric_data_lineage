@@ -10,25 +10,25 @@
   background: var(--colorNeutralBackground2);
 }
 
-// Modern node styling with left accent bar for schema colors
-// - Left bar (4px): schema color via --node-accent-color CSS variable
+// Uniform node styling with left accent bar for schema colors
+// - All nodes: same size (200x60px), same border-radius (8px)
+// - Left bar (6px): schema color via --node-accent-color CSS variable
 // - Background: neutral (theme-aware)
-// - Border: Local objects have solid border, External objects have dashed border
-// - Shape: Tables/Views rectangular, SPs/Functions pill-shaped (via border-radius)
-// Note: Width is calculated in JS based on 90th percentile of name lengths (140-180px)
+// - Border: 1px solid for all nodes (visible border for contrast)
+// - Type distinction via icon inside node only
 .data-lineage-node {
-  position: relative; // For absolute positioning of badges and left bar
+  position: relative;
   padding: var(--spacingVerticalS) var(--spacingHorizontalM);
-  padding-left: calc(var(--spacingHorizontalM) + 8px); // Extra space for left bar
-  min-width: 140px;  // Fallback if nodeWidth not provided
-  max-width: 180px;  // Fallback if nodeWidth not provided
-  height: 52px;      // Fixed height for all node types (consistent with Dagre nodeHeight=60)
+  padding-left: calc(var(--spacingHorizontalM) + 8px); // Space for left bar
+  width: 200px;
+  height: 60px;
+  border-radius: 8px;
   box-sizing: border-box;
   font-size: var(--fontSizeBase200);
   box-shadow: var(--shadow4);
-  transition: box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
-  overflow: hidden; // Clip left bar to rounded corners
-  cursor: grab !important; // Override ReactFlow's pointer cursor to avoid flickering
+  transition: box-shadow 0.25s ease, opacity 0.25s ease, transform 0.2s ease;
+  overflow: hidden;
+  cursor: grab !important;
 
   // Left accent bar (schema color)
   &::before {
@@ -44,28 +44,27 @@
 
   // State modifiers - override inline styles where needed
   &--selected {
-    box-shadow: var(--shadow8), 0 0 0 2px var(--colorBrandStroke1), 0 0 8px var(--colorBrandStroke1) !important;
-    transform: scale(1.05);
+    box-shadow: var(--shadow8), 0 0 0 4px var(--colorBrandStroke1), 0 8px 20px rgba(0, 112, 194, 0.3) !important;
     z-index: 1000 !important;
+    transform: scale(1.05) !important;
   }
 
   &--highlighted {
-    box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteYellowBorder1), 0 0 8px var(--colorPaletteYellowBorder1) !important;
-    transform: scale(1.05);
+    box-shadow: var(--shadow8), 0 0 0 4px var(--colorPaletteYellowBorder1), 0 8px 20px rgba(234, 180, 0, 0.3) !important;
     z-index: 1000 !important;
+    transform: scale(1.05) !important;
   }
 
   // Trace mode styles
   &--traced {
     box-shadow: var(--shadow8), 0 0 0 2px var(--colorPaletteBlueBorder1), 0 0 8px var(--colorPaletteBlueBorder1) !important;
-    transform: scale(1.05);
     z-index: 1000 !important;
   }
 
   &--trace-start {
-    box-shadow: var(--shadow8), 0 0 0 3px var(--colorPaletteGreenBorder1), 0 0 10px var(--colorPaletteGreenBorder1) !important;
-    transform: scale(1.05);
+    box-shadow: var(--shadow8), 0 0 0 4px var(--colorPaletteGreenBorder1), 0 8px 20px rgba(16, 124, 16, 0.3) !important;
     z-index: 1000 !important;
+    transform: scale(1.05) !important;
   }
 
   &--dimmed {
@@ -91,8 +90,8 @@
     margin-bottom: 2px;
   }
 
-  // Data model type icon (Dimension, Fact, Other)
-  &__model-icon {
+  // Object type icon (Table, View, SP, Function, External)
+  &__type-icon {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -159,20 +158,16 @@
   }
 
   // External node modifier
-  // - Transparent fill (no background)
+  // - Transparent fill, dashed border (handled inline)
   // - No left accent bar
-  // - Dashed border is handled inline
-  // - Same fixed height as local nodes
+  // - Same dimensions as local nodes (uniform)
   &--external {
     background-color: transparent !important;
-    height: 52px; // Match local node height
 
-    // Hide the left accent bar for external nodes
     &::before {
       display: none;
     }
 
-    // Adjust padding since there's no left bar
     padding-left: var(--spacingHorizontalM);
   }
 }
@@ -208,15 +203,15 @@
 }
 
 // Default view layout
-// CRITICAL: Use calc() to fill viewport minus ribbon/toolbar heights
-// Fabric iframe defaults to 102vh, but we need to account for:
-// - Ribbon (~44px), Tab bar (~40px), Fabric header (~48px)
+// Use flex:1 + height:100% to fill the parent container reliably.
+// Avoided calc(100vh - Npx) because inside a Fabric iframe 100vh refers to the
+// iframe's own viewport which Fabric resizes dynamically, causing a ResizeObserver
+// feedback loop that destabilises ReactFlow's internal culling/layout.
 .data-lineage-view {
   display: flex;
-  flex-direction: column;
-  // Maximize available space - only subtract essential Fabric chrome
-  height: calc(100vh - 90px);
-  min-height: 500px;
+  flex-direction: row;
+  flex: 1;
+  height: 100%;
   padding: 0;
 
   &__toolbar {
@@ -227,13 +222,24 @@
     flex-shrink: 0; // Don't shrink toolbar
   }
 
-  // Flex row wrapper for graph + analysis sidebar
+  // Flex row wrapper for left panel + graph + right panels
   &__graph-wrapper {
     display: flex;
     flex: 1;
     overflow: hidden;
     min-height: 300px;
   }
+
+  // Main content column: toolbar + banners + graph
+  &__main-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+    min-height: 500px;
+  }
+
+  // Left panel slot removed – analysis sidebar is now an overlay inside __graph-container
 
   &__graph-container {
     flex: 1;
@@ -280,7 +286,8 @@
 .data-lineage-expanded {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  flex: 1;
+  height: 100%;
   width: 100%;
   background: var(--colorNeutralBackground2);
   overflow: hidden;
@@ -337,27 +344,28 @@
   background: var(--colorNeutralBackground2) !important;
 }
 
-// Edge styling
+// Edge styling - minimal lines for reduced visual noise
 .react-flow__edge-path {
-  stroke: var(--colorNeutralForeground4);
-  stroke-width: 0.7px;
+  stroke: var(--colorNeutralStroke3);
+  stroke-width: 0.4px;
+  opacity: 0.25;
 }
 
 .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--colorBrandStroke1);
-  stroke-width: 1px;
+  stroke-width: 2px;
 }
 
 // Traced edge styling
 .react-flow__edge.traced .react-flow__edge-path {
   stroke: var(--colorPaletteBlueBorder1);
-  stroke-width: 1px;
+  stroke-width: 2px;
 }
 
 // Dimmed edge styling (for non-traced edges when trace is active)
 .react-flow__edge.dimmed .react-flow__edge-path {
   stroke: var(--colorNeutralStroke2);
-  stroke-width: 0.4px;
+  stroke-width: 0.8px;
   opacity: 0.3;
 }
 
@@ -626,7 +634,7 @@
     font-size: var(--fontSizeBase100);
   }
 
-  // Tertiary: Data model classification
+  // Tertiary: Data model classification (text only, no icon in tooltip)
   &__classification {
     display: flex;
     align-items: center;
@@ -636,11 +644,6 @@
     border-top: 1px solid var(--colorNeutralStroke2);
     font-size: var(--fontSizeBase100);
     color: var(--colorNeutralForeground3);
-
-    svg {
-      width: 12px;
-      height: 12px;
-    }
   }
 
   // Status badges
@@ -753,23 +756,18 @@
   }
 }
 
-// Legend styles
+// Legend styles - floating overlay on top of graph (top-left)
 .lineage-legend {
   position: absolute;
-  top: var(--spacingVerticalM);
-  left: var(--spacingHorizontalM);
+  top: var(--spacingVerticalS);
+  left: var(--spacingHorizontalS);
+  z-index: 10;
   background: var(--colorNeutralBackground1);
   border: 1px solid var(--colorNeutralStroke1);
   border-radius: var(--borderRadiusMedium);
-  box-shadow: var(--shadow8);
-  z-index: 10;
-  min-width: 150px;
-  opacity: 0.85;
-  transition: opacity 0.2s ease;
-
-  &:hover {
-    opacity: 1;
-  }
+  box-shadow: var(--shadow4);
+  min-width: 120px;
+  max-width: 200px;
 
   &__toggle {
     width: 100%;
@@ -1201,31 +1199,86 @@
   right: 0;
   display: flex;
   align-items: center;
-  gap: var(--spacingHorizontalM);
-  padding: var(--spacingVerticalXS) var(--spacingHorizontalM);
+  padding: 0 var(--spacingHorizontalM);
+  height: 32px;
   background: var(--colorNeutralBackground1);
   border-top: 1px solid var(--colorNeutralStroke2);
   z-index: 50;
+  gap: 0;
+
+  // LEFT: in/out counts + full schema.name — takes remaining space, left-aligned
+  &__left {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding-right: var(--spacingHorizontalS);
+  }
+
+  // RIGHT: type icon + abbrev + category + close — shrinks to content, right-aligned
+  &__right {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--spacingHorizontalXS);
+    padding-left: var(--spacingHorizontalS);
+  }
 
   &__name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 300px;
     font-family: var(--fontFamilyMonospace);
-  }
-
-  &__type {
-    color: var(--colorNeutralForeground3);
-    text-transform: uppercase;
-    font-size: 11px;
-    letter-spacing: 0.3px;
   }
 
   &__separator {
     width: 1px;
     height: 16px;
     background: var(--colorNeutralStroke2);
+    flex-shrink: 0;
+    margin: 0 var(--spacingHorizontalXS);
+  }
+
+  &__degree-btn {
+    padding: 0 var(--spacingHorizontalXS) !important;
+    min-width: 0 !important;
+  }
+
+  &__degree-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 var(--spacingHorizontalXS);
+  }
+
+  &__degree-label {
+    color: var(--colorNeutralForeground3);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  &__degree-count {
+    font-weight: 600;
+    color: var(--colorNeutralForeground1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__type-abbrev {
+    color: var(--colorNeutralForeground3);
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.3px;
+    font-weight: 600;
+  }
+
+  &__category {
+    color: var(--colorBrandForeground1);
+    font-size: 11px;
+    text-transform: capitalize;
+    letter-spacing: 0.2px;
   }
 
   &__list {

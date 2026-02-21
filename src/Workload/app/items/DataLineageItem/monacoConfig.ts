@@ -16,9 +16,6 @@ export const DETAIL_SEARCH_HEIGHT_DEFAULT_PCT = 25;
 export const DETAIL_SEARCH_HEIGHT_MIN_PCT = 15;
 export const DETAIL_SEARCH_HEIGHT_MAX_PCT = 60;
 
-// Search debounce timing
-export const SEARCH_DEBOUNCE_MS = 300;
-
 // Monaco Editor options for read-only SQL viewing
 export const MONACO_EDITOR_OPTIONS: EditorProps['options'] = {
   // Read-only mode
@@ -78,24 +75,8 @@ export const MONACO_EDITOR_OPTIONS: EditorProps['options'] = {
   occurrencesHighlight: 'off',
 };
 
-// Search result scoring weights
-export const SEARCH_SCORE = {
-  NAME_STARTS_WITH: 10,
-  NAME_CONTAINS: 5,
-  DESCRIPTION_CONTAINS: 2,
-  DDL_CONTAINS: 1,
-};
-
 // Import centralized theme colors
 import { getThemeColors } from './useReactFlowTheme';
-
-// Object type icons (static) and colors (theme-aware)
-export const OBJECT_TYPE_ICONS: Record<string, string> = {
-  Table: 'Table',
-  View: 'View',
-  'Stored Procedure': 'Code',
-  Function: 'Variable',
-};
 
 /**
  * Get object type configuration with theme-aware colors

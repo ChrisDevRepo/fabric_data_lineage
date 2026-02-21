@@ -37,10 +37,18 @@ const ANALYSIS_DESCRIPTIONS: Record<AnalysisType, string> = {
 
 const useStyles = makeStyles({
   container: {
-    width: '280px',
-    minWidth: '280px',
+    // Overlay floating panel – does NOT take space from the graph
+    position: 'absolute',
+    top: tokens.spacingVerticalS,
+    left: tokens.spacingHorizontalS,
+    zIndex: 11,
+    minWidth: '240px',
+    maxWidth: '320px',
+    maxHeight: 'calc(100% - 16px)',
     backgroundColor: tokens.colorNeutralBackground1,
-    borderLeft: `1px solid ${tokens.colorNeutralStroke1}`,
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusMedium,
+    boxShadow: tokens.shadow8,
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
@@ -53,18 +61,21 @@ const useStyles = makeStyles({
     paddingBottom: tokens.spacingVerticalS,
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalXS,
+    flexShrink: 0,
   },
   description: {
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalM,
     paddingBottom: tokens.spacingVerticalS,
     color: tokens.colorNeutralForeground3,
+    flexShrink: 0,
   },
   summary: {
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalM,
     paddingTop: tokens.spacingVerticalXS,
     paddingBottom: tokens.spacingVerticalS,
+    flexShrink: 0,
   },
   groupList: {
     overflowY: 'auto',
@@ -74,7 +85,7 @@ const useStyles = makeStyles({
   },
   groupItem: {
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingTop: tokens.spacingVerticalXS,
     paddingBottom: tokens.spacingVerticalXS,
@@ -90,12 +101,24 @@ const useStyles = makeStyles({
     borderLeft: `3px solid ${tokens.colorBrandForeground1}`,
     paddingLeft: `calc(${tokens.spacingHorizontalM} - 3px)`,
   },
+  groupLabelBlock: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minWidth: 0,
+    marginRight: tokens.spacingHorizontalS,
+  },
   groupLabel: {
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    flex: 1,
-    marginRight: tokens.spacingHorizontalS,
+  },
+  groupMeta: {
+    color: tokens.colorNeutralForeground3,
+    marginTop: '1px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   footer: {
     display: 'flex',
@@ -105,6 +128,7 @@ const useStyles = makeStyles({
     paddingBottom: tokens.spacingVerticalS,
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalM,
+    flexShrink: 0,
   },
   emptyMessage: {
     paddingTop: tokens.spacingVerticalL,
@@ -115,6 +139,30 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
   },
 });
+
+function renderGroupMeta(type: import('./graphAnalysis').AnalysisType, meta: Record<string, string | number>): string | null {
+  switch (type) {
+    case 'islands':
+      return meta.schemas ? `Schemas: ${meta.schemas}` : null;
+    case 'hubs':
+      return `${meta.type} — in: ${meta.inDegree}, out: ${meta.outDegree}`;
+    case 'orphans':
+      return `${meta.count} ${meta.type}${Number(meta.count) !== 1 ? 's' : ''}`;
+    case 'longest-path':
+      return meta.from && meta.to ? `${meta.from} → ${meta.to}` : null;
+    case 'cycles':
+      return meta.schemas ? `Schemas: ${meta.schemas}` : null;
+    default:
+      return null;
+  }
+}
+
+function getGroupBadge(type: import('./graphAnalysis').AnalysisType, group: import('./graphAnalysis').AnalysisGroup): number {
+  if (type === 'hubs' && group.meta?.degree !== undefined) {
+    return Number(group.meta.degree);
+  }
+  return group.nodeIds.length;
+}
 
 interface AnalysisSidebarProps {
   analysisMode: AnalysisMode;
@@ -169,25 +217,36 @@ export function AnalysisSidebar({
         </div>
       ) : (
         <div className={styles.groupList}>
-          {result.groups.map((group) => (
-            <div
-              key={group.id}
-              className={`${styles.groupItem} ${activeGroupId === group.id ? styles.groupItemActive : ''}`}
-              onClick={() => onSelectGroup(group)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter') onSelectGroup(group); }}
-            >
-              <Tooltip content={group.label} relationship="label">
-                <Text size={200} className={styles.groupLabel}>
-                  {group.label}
-                </Text>
-              </Tooltip>
-              <Badge appearance="filled" color="informative" size="small">
-                {group.nodeIds.length}
-              </Badge>
-            </div>
-          ))}
+          {result.groups.map((group) => {
+            const metaText = group.meta ? renderGroupMeta(type, group.meta) : null;
+            const badgeValue = getGroupBadge(type, group);
+            return (
+              <div
+                key={group.id}
+                className={`${styles.groupItem} ${activeGroupId === group.id ? styles.groupItemActive : ''}`}
+                onClick={() => onSelectGroup(group)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter') onSelectGroup(group); }}
+              >
+                <div className={styles.groupLabelBlock}>
+                  <Tooltip content={group.label} relationship="label">
+                    <Text size={200} className={styles.groupLabel}>
+                      {group.label}
+                    </Text>
+                  </Tooltip>
+                  {metaText && (
+                    <Text size={100} className={styles.groupMeta}>
+                      {metaText}
+                    </Text>
+                  )}
+                </div>
+                <Badge appearance="filled" color="informative" size="small">
+                  {badgeValue}
+                </Badge>
+              </div>
+            );
+          })}
         </div>
       )}
 

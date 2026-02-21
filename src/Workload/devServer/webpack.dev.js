@@ -42,6 +42,19 @@ module.exports = merge(baseConfig, {
         host: '127.0.0.1',
         open: false,
         historyApiFallback: true,
+        client: {
+            overlay: {
+                runtimeErrors: (error) => {
+                    // W3C spec: ResizeObserver deferred notifications are informational,
+                    // not application errors. The browser handles the loop by deferring
+                    // observations to the next frame. See: webpack-dev-server#4777
+                    if (error?.message?.includes('ResizeObserver loop')) {
+                        return false;
+                    }
+                    return true;
+                },
+            },
+        },
         headers: {
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "GET,OPTIONS",

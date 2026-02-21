@@ -15,6 +15,9 @@ All notable changes to this project are documented here.
 - **Draw.io Export** - Export lineage graph to `.drawio` format with schema colors and legend
 - New dependency: `graphology-components` for connected/strongly-connected component analysis
 
+### Changed
+- **ReactFlow v12** - Upgraded from `reactflow` to `@xyflow/react` v12 (`^12.4.0`)
+
 ## [1.3.3] - 2026-01-11
 
 ### Fixed

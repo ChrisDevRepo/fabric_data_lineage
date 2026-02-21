@@ -15,25 +15,12 @@ import { ObjectType, TraceConfig, ExternalRefType } from './types';
 import type { AnalysisConfig } from './graphAnalysis';
 
 /**
- * Available shape icons for data model types
- * These are standard FluentUI geometric shape icons
- */
-export type DataModelIcon =
-  | 'Circle'
-  | 'Square'
-  | 'Diamond'
-  | 'Triangle'
-  | 'Hexagon'
-  | 'Star';
-
-/**
  * Data model type classification rule
  * Allows users to define patterns for auto-classifying objects
  */
 export interface DataModelTypeRule {
   name: string;           // e.g., "Dimension", "Fact", "Other"
   patterns: string[];     // Prefix patterns: ["dim", "dim_"] (case-insensitive, matches start)
-  icon: DataModelIcon;    // Shape icon to display on nodes
   isDefault?: boolean;    // If true, catches all unmatched objects (cannot be deleted)
 }
 
@@ -150,17 +137,14 @@ export const DEFAULT_DATA_MODEL_TYPES: DataModelTypeRule[] = [
   {
     name: 'Dimension',
     patterns: ['dim'],  // Matches: DimCustomer, dim_customer, Dimension, etc.
-    icon: 'Diamond',
   },
   {
     name: 'Fact',
     patterns: ['fact'],  // Matches: FactSales, fact_orders, etc.
-    icon: 'Square',
   },
   {
     name: 'Other',
     patterns: [],  // Catches all unmatched objects
-    icon: 'Circle',
     isDefault: true,  // Cannot be deleted
   },
 ];
@@ -197,9 +181,9 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   edgeAnimationTrace: true,        // Match current behavior (traced edges animate)
   edgeAnimationHighlight: false,   // Off by default (highlight edges don't animate)
 
-  // Layout spacing
-  rankSeparation: 180,             // Match current Dagre config
-  nodeSeparation: 80,              // Match current Dagre config
+  // Layout spacing (VS Code-like compact DAG defaults)
+  rankSeparation: 90,              // Rank/layer separation
+  nodeSeparation: 45,              // Node separation within same layer
 
   // Behavior
   hideIsolated: false,
@@ -258,8 +242,6 @@ function migratePattern(pattern: string): string {
  * - Ensures there's always a default "Other" type with isDefault: true
  */
 function migrateDataModelTypes(types: DataModelTypeRule[]): DataModelTypeRule[] {
-  const validIcons: DataModelIcon[] = ['Circle', 'Square', 'Diamond', 'Triangle', 'Hexagon', 'Star'];
-
   // Migrate each type
   let migratedTypes = types.map(type => {
     // Fix patterns that were stored with semicolons (split them)
@@ -270,7 +252,6 @@ function migrateDataModelTypes(types: DataModelTypeRule[]): DataModelTypeRule[] 
     return {
       ...type,
       patterns: cleanedPatterns,
-      icon: (type.icon && validIcons.includes(type.icon)) ? type.icon : 'Circle',
     };
   });
 
@@ -286,7 +267,6 @@ function migrateDataModelTypes(types: DataModelTypeRule[]): DataModelTypeRule[] 
       migratedTypes.push({
         name: 'Other',
         patterns: [],
-        icon: 'Circle',
         isDefault: true,
       });
     }
@@ -406,38 +386,7 @@ export function classifyObject(
 
   // Return default type (Other) or fallback
   const defaultType = types.find(t => t.isDefault);
-  return defaultType || { name: 'Other', patterns: [], icon: 'Circle', isDefault: true };
-}
-
-/**
- * Get all available data model icons
- */
-export const AVAILABLE_ICONS: DataModelIcon[] = [
-  'Circle',
-  'Square',
-  'Diamond',
-  'Triangle',
-  'Hexagon',
-  'Star',
-];
-
-/**
- * Configuration for which icons should use filled style
- * Circle stays Regular (outline) for "Other" type, all others are Filled
- */
-export const FILLED_ICON_TYPES: DataModelIcon[] = [
-  'Square',
-  'Diamond',
-  'Triangle',
-  'Hexagon',
-  'Star',
-];
-
-/**
- * Check if an icon should use filled style
- */
-export function shouldUseFilled(icon: DataModelIcon): boolean {
-  return FILLED_ICON_TYPES.includes(icon);
+  return defaultType || { name: 'Other', patterns: [], isDefault: true };
 }
 
 /**

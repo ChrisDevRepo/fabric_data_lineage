@@ -4,7 +4,7 @@
     "displayName": "Workload_Display_Name",
     "fullDisplayName": "Workload_Full_Display_Name",
     "description": "Workload_Description",
-    "favicon": "assets/images/Workload_Icon.png",
+    "favicon": "assets/images/Workload_Favicon.png",
     "icon": {
       "name": "assets/images/Workload_Icon.png"
     },

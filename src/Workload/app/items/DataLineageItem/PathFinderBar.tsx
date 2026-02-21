@@ -7,8 +7,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   Button,
   Text,
-  Combobox,
-  Option,
+  Input,
   tokens,
 } from '@fluentui/react-components';
 import {
@@ -16,6 +15,9 @@ import {
   ArrowRight16Regular,
 } from '@fluentui/react-icons';
 import { DataNode } from './types';
+import { filterSuggestions, AutocompleteNode } from './autocomplete';
+import { useAutocomplete } from './useAutocomplete';
+import { SuggestionList } from './SuggestionList';
 
 interface PathFinderBarProps {
   sourceNodeName: string;
@@ -34,14 +36,46 @@ export function PathFinderBar({
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Filter nodes for autocomplete (exclude external nodes, min 2 chars)
-  const filteredOptions = useMemo(() => {
-    if (searchValue.length < 2) return [];
-    const lower = searchValue.toLowerCase();
-    return allNodes
-      .filter(n => !n.is_external && `${n.schema}.${n.name}`.toLowerCase().includes(lower))
-      .slice(0, 20);
-  }, [allNodes, searchValue]);
+  // Project allNodes to AutocompleteNode (exclude externals)
+  const autocompleteNodes = useMemo<AutocompleteNode[]>(() =>
+    allNodes
+      .filter(n => !n.is_external)
+      .map(n => ({ id: n.id, name: n.name, schema: n.schema, type: n.object_type })),
+    [allNodes]
+  );
+
+  // Filter suggestions with starts-with priority
+  const suggestions = useMemo(
+    () => filterSuggestions(autocompleteNodes, searchValue),
+    [autocompleteNodes, searchValue]
+  );
+
+  // Autocomplete state (keyboard nav, open/close, click-outside)
+  const {
+    selectedIndex,
+    setSelectedIndex,
+    isOpen,
+    setIsOpen,
+    inputRef,
+    dropdownRef,
+    handleKeyDown,
+  } = useAutocomplete(suggestions, searchValue);
+
+  const handleSelect = useCallback((node: AutocompleteNode) => {
+    setSelectedTargetId(node.id);
+    setSearchValue(`${node.schema}.${node.name}`);
+    setIsOpen(false);
+    setError(null);
+  }, [setIsOpen, setSelectedTargetId]);
+
+  const handleInputKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && isOpen && suggestions.length > 0) {
+      e.preventDefault();
+      handleSelect(suggestions[selectedIndex]);
+      return;
+    }
+    handleKeyDown(e);
+  }, [isOpen, suggestions, selectedIndex, handleSelect, handleKeyDown]);
 
   const handleFind = useCallback(() => {
     if (!selectedTargetId) return;
@@ -68,28 +102,30 @@ export function PathFinderBar({
       </Text>
       <ArrowRight16Regular />
       <Text size={200} weight="medium">To:</Text>
-      <Combobox
-        placeholder="Search target node..."
-        value={searchValue}
-        onInput={(e) => {
-          setSearchValue((e.target as HTMLInputElement).value);
-          setSelectedTargetId(null);
-          setError(null);
-        }}
-        onOptionSelect={(_, data) => {
-          setSelectedTargetId(data.optionValue ?? null);
-          setSearchValue(data.optionText ?? '');
-          setError(null);
-        }}
-        size="small"
-        style={{ minWidth: '220px' }}
-      >
-        {filteredOptions.map(n => (
-          <Option key={n.id} value={n.id} text={`${n.schema}.${n.name}`}>
-            {n.schema}.{n.name}
-          </Option>
-        ))}
-      </Combobox>
+      <div style={{ position: 'relative', minWidth: '220px' }}>
+        <Input
+          ref={inputRef}
+          placeholder="Type target node..."
+          value={searchValue}
+          onChange={(_, data) => {
+            setSearchValue(data.value);
+            setSelectedTargetId(null);
+            setError(null);
+          }}
+          onKeyDown={handleInputKeyDown}
+          size="small"
+          style={{ width: '100%' }}
+        />
+        {isOpen && (
+          <SuggestionList
+            suggestions={suggestions}
+            selectedIndex={selectedIndex}
+            onSelect={handleSelect}
+            onHover={setSelectedIndex}
+            dropdownRef={dropdownRef}
+          />
+        )}
+      </div>
       <Button
         appearance="primary"
         onClick={handleFind}

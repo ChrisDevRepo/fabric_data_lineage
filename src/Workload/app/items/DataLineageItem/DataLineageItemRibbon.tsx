@@ -242,19 +242,19 @@ export function DataLineageItemRibbon({
             {onAnalysis && (
               <Menu>
                 <MenuTrigger disableButtonEnhancement>
-                  <Tooltip content="Structural graph analysis" relationship="label">
+                  <Tooltip content={t('AnalyzeTooltip')} relationship="label">
                     <MenuButton appearance="subtle" icon={<DataUsage24Regular />} size="small">
-                      Analyze
+                      {t('Analyze')}
                     </MenuButton>
                   </Tooltip>
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList>
-                    <MenuItem onClick={() => onAnalysis('islands')}>Islands</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('hubs')}>Hubs</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('orphans')}>Orphans</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('longest-path')}>Longest Path</MenuItem>
-                    <MenuItem onClick={() => onAnalysis('cycles')}>Cycles</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('islands')}>{t('AnalysisIslands')}</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('hubs')}>{t('AnalysisHubs')}</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('orphans')}>{t('AnalysisOrphans')}</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('longest-path')}>{t('AnalysisLongestPath')}</MenuItem>
+                    <MenuItem onClick={() => onAnalysis('cycles')}>{t('AnalysisCycles')}</MenuItem>
                   </MenuList>
                 </MenuPopover>
               </Menu>

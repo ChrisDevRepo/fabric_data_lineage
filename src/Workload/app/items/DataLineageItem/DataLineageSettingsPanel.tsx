@@ -48,18 +48,6 @@ import {
   Delete24Regular,
   Save24Regular,
   Filter24Regular,
-  // Shape icons for data model types (Regular = outline, Filled = solid)
-  Circle24Regular,
-  Square24Regular,
-  Square24Filled,
-  Diamond24Regular,
-  Diamond24Filled,
-  Triangle24Regular,
-  Triangle24Filled,
-  Hexagon24Regular,
-  Hexagon24Filled,
-  Star24Regular,
-  Star24Filled,
 } from '@fluentui/react-icons';
 import { PageProps, ContextProps } from '../../App';
 import { callPanelClose } from '../../controller/PanelController';
@@ -70,41 +58,14 @@ import { createLineageService, GraphQLTestResult, DEFAULT_GRAPHQL_ENDPOINT } fro
 import { LineageCacheService } from './LineageCacheService';
 import {
   DataLineageItemDefinition,
-  DataModelIcon,
   EdgeType,
   DEFAULT_DEFINITION,
   DEFAULT_DATA_MODEL_TYPES,
   DEFAULT_PREFERENCES,
-  AVAILABLE_ICONS,
   AVAILABLE_EDGE_TYPES,
   mergeWithDefaults,
 } from './DataLineageItemDefinition';
 import { DEFAULT_ANALYSIS_CONFIG } from './graphAnalysis';
-
-/**
- * Icon component map for rendering shape icons
- * Uses filled icons for all types except Circle (Other = outline only)
- */
-const ICON_COMPONENTS: Record<DataModelIcon, React.ComponentType> = {
-  Circle: Circle24Regular,  // Other type stays outline
-  Square: Square24Filled,
-  Diamond: Diamond24Filled,
-  Triangle: Triangle24Filled,
-  Hexagon: Hexagon24Filled,
-  Star: Star24Filled,
-};
-
-/**
- * Outline icons for dropdown options (to show all options consistently)
- */
-const ICON_COMPONENTS_OUTLINE: Record<DataModelIcon, React.ComponentType> = {
-  Circle: Circle24Regular,
-  Square: Square24Regular,
-  Diamond: Diamond24Regular,
-  Triangle: Triangle24Regular,
-  Hexagon: Hexagon24Regular,
-  Star: Star24Regular,
-};
 
 const useStyles = makeStyles({
   container: {
@@ -234,21 +195,6 @@ const useStyles = makeStyles({
     display: 'flex',
     alignItems: 'center',
     gap: tokens.spacingHorizontalS,
-  },
-  iconSwatch: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: tokens.colorNeutralForeground1,
-  },
-  iconDropdown: {
-    minWidth: '120px',
-  },
-  typeRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalM,
-    marginTop: tokens.spacingVerticalS,
   },
   patternsList: {
     display: 'flex',
@@ -607,14 +553,10 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
           <div className={styles.fieldGroup}>
             {/* User-defined types */}
             {userTypes.map((type, index) => {
-              const IconComponent = ICON_COMPONENTS[type.icon] || Circle24Regular;
               return (
                 <div key={type.name + index} className={styles.typeCard}>
                   <div className={styles.typeHeader}>
                     <div className={styles.typeNameRow}>
-                      <div className={styles.iconSwatch}>
-                        <IconComponent />
-                      </div>
                       <Input
                         value={type.name}
                         onChange={(_, data) => {
@@ -658,30 +600,6 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
                     />
                   </Field>
 
-                  <div className={styles.typeRow}>
-                    <Field label={t('Settings_Icon')}>
-                      <Dropdown
-                        className={styles.iconDropdown}
-                        value={type.icon}
-                        selectedOptions={[type.icon]}
-                        onOptionSelect={(_, data) => {
-                          const newTypes = [...types];
-                          const actualIndex = types.findIndex(t => t === type);
-                          newTypes[actualIndex] = { ...type, icon: data.optionValue as DataModelIcon };
-                          updateDataModelConfig({ types: newTypes });
-                        }}
-                      >
-                        {AVAILABLE_ICONS.map(iconName => {
-                          const Icon = ICON_COMPONENTS_OUTLINE[iconName];
-                          return (
-                            <Option key={iconName} value={iconName} text={iconName}>
-                              <Icon /> {iconName}
-                            </Option>
-                          );
-                        })}
-                      </Dropdown>
-                    </Field>
-                  </div>
                 </div>
               );
             })}
@@ -691,9 +609,6 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
               <div className={styles.typeCard} style={{ opacity: 0.8 }}>
                 <div className={styles.typeHeader}>
                   <div className={styles.typeNameRow}>
-                    <div className={styles.iconSwatch}>
-                      {React.createElement(ICON_COMPONENTS[defaultType.icon] || Circle24Regular)}
-                    </div>
                     <Text weight="semibold">{defaultType.name}</Text>
                     <Badge appearance="outline" size="small" color="informative">
                       {t('Settings_Default')}
@@ -703,30 +618,6 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
                 <Text size={200} style={{ color: tokens.colorNeutralForeground3, marginTop: tokens.spacingVerticalXS }}>
                   {t('Settings_DefaultDesc')}
                 </Text>
-                <div className={styles.typeRow}>
-                  <Field label={t('Settings_Icon')}>
-                    <Dropdown
-                      className={styles.iconDropdown}
-                      value={defaultType.icon}
-                      selectedOptions={[defaultType.icon]}
-                      onOptionSelect={(_, data) => {
-                        const newTypes = types.map(t =>
-                          t.isDefault ? { ...t, icon: data.optionValue as DataModelIcon } : t
-                        );
-                        updateDataModelConfig({ types: newTypes });
-                      }}
-                    >
-                      {AVAILABLE_ICONS.map(iconName => {
-                        const Icon = ICON_COMPONENTS_OUTLINE[iconName];
-                        return (
-                          <Option key={iconName} value={iconName} text={iconName}>
-                            <Icon /> {iconName}
-                          </Option>
-                        );
-                      })}
-                    </Dropdown>
-                  </Field>
-                </div>
               </div>
             )}
 
@@ -734,12 +625,8 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
               appearance="subtle"
               icon={<Add24Regular />}
               onClick={() => {
-                // Find an unused icon (prefer filled icons, not Circle)
-                const usedIcons = types.map(t => t.icon);
-                const preferredIcons: DataModelIcon[] = ['Diamond', 'Square', 'Triangle', 'Hexagon', 'Star'];
-                const availableIcon = preferredIcons.find(i => !usedIcons.includes(i)) || 'Circle';
                 // Insert before the default type
-                const newType = { name: 'New Type', patterns: [] as string[], icon: availableIcon as DataModelIcon };
+                const newType = { name: 'New Type', patterns: [] as string[] };
                 const newTypes = [...userTypes, newType];
                 if (defaultType) newTypes.push(defaultType);
                 updateDataModelConfig({ types: newTypes });
@@ -912,7 +799,7 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
             </div>
             <Input
               type="number"
-              value={String(definition.preferences?.rankSeparation ?? 180)}
+              value={String(definition.preferences?.rankSeparation ?? 90)}
               min={20}
               max={300}
               onChange={(e) => {
@@ -934,7 +821,7 @@ export function DataLineageSettingsPanel({ workloadClient }: PageProps) {
             </div>
             <Input
               type="number"
-              value={String(definition.preferences?.nodeSeparation ?? 80)}
+              value={String(definition.preferences?.nodeSeparation ?? 45)}
               min={10}
               max={200}
               onChange={(e) => {

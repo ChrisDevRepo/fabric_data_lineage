@@ -149,9 +149,9 @@ export interface ThemeColors {
  * Light mode color palette
  */
 const LIGHT_COLORS: ThemeColors = {
-  // Edges
-  edgeDefault: '#b8b8b8',
-  edgeDimmed: '#e0e0e0',
+  // Edges - darker for better contrast against white background
+  edgeDefault: '#ababab',
+  edgeDimmed: '#cccccc',
   edgeTraced: '#0078d4',
   edgeLabelBackground: '#ffffff',
 
@@ -180,9 +180,9 @@ const LIGHT_COLORS: ThemeColors = {
  * Dark mode color palette
  */
 const DARK_COLORS: ThemeColors = {
-  // Edges
-  edgeDefault: '#6b6b6b',
-  edgeDimmed: '#404040',
+  // Edges - lighter for better contrast against dark background
+  edgeDefault: '#9a9a9a',
+  edgeDimmed: '#6e6e6e',
   edgeTraced: '#4da6ff',
   edgeLabelBackground: '#2d2d2d',
 
@@ -372,7 +372,7 @@ export function useReactFlowTheme(
   const [fabricIsDark, setFabricIsDark] = useState(detectDarkMode);
 
   useEffect(() => {
-    if (!workloadClient) return;
+    if (!workloadClient) return undefined;
 
     // Get initial theme
     callThemeGet(workloadClient)

@@ -52,9 +52,11 @@ interface LineageToolbarProps {
   excludedCount?: number;
   /** Data model type rules for displaying in filter */
   dataModelTypes?: DataModelTypeRule[];
+  /** Default trace levels for immediate trace from search results */
+  defaultTraceLevels?: { upstream: number; downstream: number };
 }
 
-export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub, trace, excludedCount = 0, dataModelTypes = [] }: LineageToolbarProps) {
+export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub, trace, excludedCount = 0, dataModelTypes = [], defaultTraceLevels }: LineageToolbarProps) {
   const {
     filterConfig,
     availableSchemas,
@@ -62,11 +64,11 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
     availableDataModelTypes,
     availableExternalTypes,
     filteredNodes,
-    setSelectedSchemas,
-    setSelectedObjectTypes,
-    setSelectedDataModelTypes,
-    setSelectedExternalTypes,
     setHideIsolated,
+    toggleSchema,
+    toggleObjectType,
+    toggleDataModelType,
+    toggleExternalType,
     selectAllSchemas,
     selectNoSchemas,
     selectAllTypes,
@@ -99,28 +101,27 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
     }
   }, [setSearchTerm, onFocusNode]);
 
-  // Handle starting trace from search result
+  // Handle starting trace from search result - applies immediately with default levels
   const handleStartTrace = useCallback((node: DataNode, e: React.MouseEvent) => {
     e.stopPropagation();
     setSearchTerm('');
     setSearchFocused(false);
-    if (trace?.startTrace) {
-      trace.startTrace(node.id, `${node.schema}.${node.name}`);
+    if (trace?.startTraceImmediate) {
+      trace.startTraceImmediate(node.id, `${node.schema}.${node.name}`, {
+        upstreamLevels: defaultTraceLevels?.upstream ?? 1,
+        downstreamLevels: defaultTraceLevels?.downstream ?? 1,
+      });
     }
-  }, [setSearchTerm, trace]);
+  }, [setSearchTerm, trace, defaultTraceLevels]);
 
   // Handle schema checkbox change
   const handleSchemaChange = useCallback((schema: string, checked: boolean) => {
-    if (checked) {
-      setSelectedSchemas([...filterConfig.selectedSchemas, schema]);
-    } else {
-      setSelectedSchemas(filterConfig.selectedSchemas.filter(s => s !== schema));
-      // Clear focus star if this schema was focused
-      if (focusSchema === schema) {
-        setFocusSchema(null);
-      }
+    toggleSchema(schema, checked);
+    // Clear focus star if this schema is being deselected
+    if (!checked && focusSchema === schema) {
+      setFocusSchema(null);
     }
-  }, [filterConfig.selectedSchemas, setSelectedSchemas, focusSchema, setFocusSchema]);
+  }, [toggleSchema, focusSchema, setFocusSchema]);
 
   // Handle star click - toggle focus schema (only one at a time)
   // When starring: auto-selects focus schema + neighbor schemas, filters to direct connections
@@ -138,30 +139,18 @@ export function LineageToolbar({ filters, totalNodes, onFocusNode, onCenterOnHub
 
   // Handle type checkbox change
   const handleTypeChange = useCallback((type: ObjectType, checked: boolean) => {
-    if (checked) {
-      setSelectedObjectTypes([...filterConfig.selectedObjectTypes, type]);
-    } else {
-      setSelectedObjectTypes(filterConfig.selectedObjectTypes.filter(t => t !== type));
-    }
-  }, [filterConfig.selectedObjectTypes, setSelectedObjectTypes]);
+    toggleObjectType(type, checked);
+  }, [toggleObjectType]);
 
   // Handle data model type checkbox change
   const handleDataModelTypeChange = useCallback((typeName: string, checked: boolean) => {
-    if (checked) {
-      setSelectedDataModelTypes([...selectedDataModelTypes, typeName]);
-    } else {
-      setSelectedDataModelTypes(selectedDataModelTypes.filter(t => t !== typeName));
-    }
-  }, [selectedDataModelTypes, setSelectedDataModelTypes]);
+    toggleDataModelType(typeName, checked);
+  }, [toggleDataModelType]);
 
   // Handle external type checkbox change
   const handleExternalTypeChange = useCallback((type: ExternalRefType, checked: boolean) => {
-    if (checked) {
-      setSelectedExternalTypes([...selectedExternalTypes, type]);
-    } else {
-      setSelectedExternalTypes(selectedExternalTypes.filter(t => t !== type));
-    }
-  }, [selectedExternalTypes, setSelectedExternalTypes]);
+    toggleExternalType(type, checked);
+  }, [toggleExternalType]);
 
   // Select all/none for combined types dropdown
   const selectAllCombinedTypes = useCallback(() => {

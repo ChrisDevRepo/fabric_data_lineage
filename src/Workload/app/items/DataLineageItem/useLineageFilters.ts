@@ -37,6 +37,14 @@ export interface UseLineageFiltersResult {
   setSelectedExternalTypes: (types: ExternalRefType[]) => void;
   setExcludePatterns: (patterns: string[]) => void;
   setHideIsolated: (hide: boolean) => void;
+  /** Toggle a single schema checkbox — uses functional setState to avoid stale-closure issues */
+  toggleSchema: (schema: string, checked: boolean) => void;
+  /** Toggle a single object type checkbox — uses functional setState to avoid stale-closure issues */
+  toggleObjectType: (type: ObjectType, checked: boolean) => void;
+  /** Toggle a single data model type checkbox — uses functional setState to avoid stale-closure issues */
+  toggleDataModelType: (typeName: string, checked: boolean) => void;
+  /** Toggle a single external type checkbox — uses functional setState to avoid stale-closure issues */
+  toggleExternalType: (type: ExternalRefType, checked: boolean) => void;
   selectAllSchemas: () => void;
   selectNoSchemas: () => void;
   selectAllTypes: () => void;
@@ -233,121 +241,57 @@ export function useLineageFilters(
     setFocusSchemaState(initialOptions?.focusSchema ?? null);
   }, [initialOptions]);
 
-  // Sync schema selections when available options change or saved preferences arrive
+  // Single consolidated effect — atomically applies all saved preferences when data first
+  // loads or when initialOptions changes (e.g. item reloaded from Fabric).
+  //
+  // Replaces 4 separate effects that competed over the same hasAppliedSavedPrefs ref:
+  // the old schema effect, objectType effect, dataModelType effect, and externalTypes effect
+  // each read/wrote the ref independently, so whichever ran last "won" and the others
+  // could silently skip applying their saved preferences.
+  //
+  // With a single effect all 4 filter dimensions are applied in one React commit—
+  // no interleaved renders, no hasAppliedSavedPrefs race.
   useEffect(() => {
-    if (availableSchemas.length === 0) return;
+    if (availableSchemas.length === 0 && availableObjectTypes.length === 0) return;
 
-    const hasSavedSchemas = initialOptions?.selectedSchemas && initialOptions.selectedSchemas.length > 0;
-
-    if (!hasAppliedSavedPrefs.current && hasSavedSchemas) {
-      // Apply saved schema selections (filter to only valid ones)
-      const validSaved = initialOptions.selectedSchemas!.filter(s => availableSchemas.includes(s));
-      if (validSaved.length > 0) {
-        setFilterConfig(prev => ({ ...prev, selectedSchemas: validSaved }));
-      } else {
-        // Saved schemas don't exist in data, fall back to all
-        setFilterConfig(prev => ({ ...prev, selectedSchemas: availableSchemas }));
-      }
-    } else if (!hasAppliedSavedPrefs.current) {
-      // No saved preferences - select all schemas
-      setFilterConfig(prev => ({ ...prev, selectedSchemas: availableSchemas }));
-    } else {
-      // Already applied preferences - just filter out invalid selections
-      // Don't reset to all when empty - user may want to show only externals
-      setFilterConfig(prev => ({
-        ...prev,
-        selectedSchemas: prev.selectedSchemas.filter(s => availableSchemas.includes(s)),
-      }));
-    }
-  }, [availableSchemas, initialOptions?.selectedSchemas]);
-
-  // Sync object type selections when available options change or saved preferences arrive
-  useEffect(() => {
-    if (availableObjectTypes.length === 0) return;
-
-    const hasSavedTypes = initialOptions?.selectedObjectTypes && initialOptions.selectedObjectTypes.length > 0;
-
-    if (!hasAppliedSavedPrefs.current && hasSavedTypes) {
-      // Apply saved type selections (filter to only valid ones)
-      const validSaved = initialOptions.selectedObjectTypes!.filter(t => availableObjectTypes.includes(t));
-      if (validSaved.length > 0) {
-        setFilterConfig(prev => ({ ...prev, selectedObjectTypes: validSaved }));
-      } else {
-        // Saved types don't exist in data, fall back to all
-        setFilterConfig(prev => ({ ...prev, selectedObjectTypes: availableObjectTypes }));
-      }
-      // Mark as applied after both schemas and types are processed
-      hasAppliedSavedPrefs.current = true;
-    } else if (!hasAppliedSavedPrefs.current) {
-      // No saved preferences - select all types
-      setFilterConfig(prev => ({ ...prev, selectedObjectTypes: availableObjectTypes }));
-      hasAppliedSavedPrefs.current = true;
-    } else {
-      // Already applied preferences - just filter out invalid selections
-      // Don't reset to all when empty - user may want to show only externals
-      setFilterConfig(prev => ({
-        ...prev,
-        selectedObjectTypes: prev.selectedObjectTypes.filter(t => availableObjectTypes.includes(t)),
-      }));
-    }
-  }, [availableObjectTypes, initialOptions?.selectedObjectTypes]);
-
-  // Sync data model type selections when available options change or saved preferences arrive
-  useEffect(() => {
-    if (availableDataModelTypes.length === 0) return;
-
-    const hasSavedTypes = initialOptions?.selectedDataModelTypes && initialOptions.selectedDataModelTypes.length > 0;
-
-    if (!hasAppliedSavedPrefs.current && hasSavedTypes) {
-      // Apply saved data model type selections (filter to only valid ones)
-      const validSaved = initialOptions.selectedDataModelTypes!.filter(t => availableDataModelTypes.includes(t));
-      if (validSaved.length > 0) {
-        setSelectedDataModelTypesState(validSaved);
-      } else {
-        // Saved types don't exist in data, fall back to all
-        setSelectedDataModelTypesState(availableDataModelTypes);
-      }
-    } else if (selectedDataModelTypes.length === 0) {
-      // No saved preferences and no selection yet - select all types
-      setSelectedDataModelTypesState(availableDataModelTypes);
-    } else {
-      // Already have selections - just filter out invalid ones
-      const validSelections = selectedDataModelTypes.filter(t => availableDataModelTypes.includes(t));
-      if (validSelections.length !== selectedDataModelTypes.length) {
-        setSelectedDataModelTypesState(validSelections.length > 0 ? validSelections : availableDataModelTypes);
-      }
-    }
-  }, [availableDataModelTypes, initialOptions?.selectedDataModelTypes]);
-
-  // Track if external types have been initialized (to avoid resetting after user changes)
-  const externalTypesInitialized = useRef(false);
-
-  // Sync external type selections when available options change or saved preferences arrive
-  // Only runs once when availableExternalTypes first becomes non-empty
-  useEffect(() => {
-    if (availableExternalTypes.length === 0) return;
-
-    // Only initialize once - don't override user changes
-    if (externalTypesInitialized.current) return;
-
-    const hasSavedTypes = initialOptions?.selectedExternalTypes && initialOptions.selectedExternalTypes.length > 0;
-
-    if (hasSavedTypes) {
-      // Apply saved external type selections (filter to only valid ones)
-      const validSaved = initialOptions.selectedExternalTypes!.filter(t => availableExternalTypes.includes(t));
-      if (validSaved.length > 0) {
-        setSelectedExternalTypesState(validSaved);
-      } else {
-        // Saved types don't exist in data, fall back to all
-        setSelectedExternalTypesState(availableExternalTypes);
-      }
-    } else {
-      // No saved preferences - select all available types
-      setSelectedExternalTypesState(availableExternalTypes);
+    if (hasAppliedSavedPrefs.current) {
+      // Already applied preferences — only clean up selections that no longer exist in data.
+      // This handles data refreshes where previously selected items disappear.
+      setFilterConfig(prev => {
+        const schemas = prev.selectedSchemas.filter(s => availableSchemas.includes(s));
+        const types = prev.selectedObjectTypes.filter(t => availableObjectTypes.includes(t));
+        if (
+          schemas.length === prev.selectedSchemas.length &&
+          types.length === prev.selectedObjectTypes.length
+        ) return prev; // nothing changed — skip re-render
+        return { ...prev, selectedSchemas: schemas, selectedObjectTypes: types };
+      });
+      return;
     }
 
-    externalTypesInitialized.current = true;
-  }, [availableExternalTypes, initialOptions?.selectedExternalTypes]);
+    // Apply all saved preferences atomically in one setState batch
+    const savedSchemas = initialOptions?.selectedSchemas?.filter(s => availableSchemas.includes(s)) ?? [];
+    const savedTypes = initialOptions?.selectedObjectTypes?.filter(t => availableObjectTypes.includes(t)) ?? [];
+
+    setFilterConfig(prev => ({
+      ...prev,
+      selectedSchemas: savedSchemas.length > 0 ? savedSchemas : availableSchemas,
+      selectedObjectTypes: savedTypes.length > 0 ? savedTypes : availableObjectTypes,
+    }));
+
+    if (availableDataModelTypes.length > 0) {
+      const savedDMT = initialOptions?.selectedDataModelTypes?.filter(t => availableDataModelTypes.includes(t)) ?? [];
+      setSelectedDataModelTypesState(savedDMT.length > 0 ? savedDMT : availableDataModelTypes);
+    }
+
+    if (availableExternalTypes.length > 0) {
+      const savedExt = initialOptions?.selectedExternalTypes?.filter(t => availableExternalTypes.includes(t)) ?? [];
+      setSelectedExternalTypesState(savedExt.length > 0 ? savedExt : availableExternalTypes);
+    }
+
+    hasAppliedSavedPrefs.current = true;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialOptions, availableSchemas, availableObjectTypes, availableDataModelTypes, availableExternalTypes]);
 
   // Filter actions - mark as user change to trigger persistence
   // Clicking checkboxes clears focus mode (user is taking manual control)
@@ -362,6 +306,43 @@ export function useLineageFilters(
     setFilterConfig(prev => ({ ...prev, selectedObjectTypes: types }));
   }, []);
 
+  // Atomic toggle functions — use functional setState to avoid stale-closure issues
+  // when the user rapidly checks/unchecks multiple items before a re-render completes.
+  const toggleSchema = useCallback((schema: string, checked: boolean) => {
+    isUserChange.current = true;
+    setFocusSchemaState(null); // Exit focus mode on manual change
+    setFilterConfig(prev => ({
+      ...prev,
+      selectedSchemas: checked
+        ? [...prev.selectedSchemas, schema]
+        : prev.selectedSchemas.filter(s => s !== schema),
+    }));
+  }, []);
+
+  const toggleObjectType = useCallback((type: ObjectType, checked: boolean) => {
+    isUserChange.current = true;
+    setFilterConfig(prev => ({
+      ...prev,
+      selectedObjectTypes: checked
+        ? [...prev.selectedObjectTypes, type]
+        : prev.selectedObjectTypes.filter(t => t !== type),
+    }));
+  }, []);
+
+  const toggleDataModelType = useCallback((typeName: string, checked: boolean) => {
+    isUserChange.current = true;
+    setSelectedDataModelTypesState(prev =>
+      checked ? [...prev, typeName] : prev.filter(t => t !== typeName)
+    );
+  }, []);
+
+  const toggleExternalType = useCallback((type: ExternalRefType, checked: boolean) => {
+    isUserChange.current = true;
+    setSelectedExternalTypesState(prev =>
+      checked ? [...prev, type] : prev.filter(t => t !== type)
+    );
+  }, []);
+
   const setExcludePatterns = useCallback((patterns: string[]) => {
     isUserChange.current = true;
     setFilterConfig(prev => ({ ...prev, excludePatterns: patterns }));
@@ -374,6 +355,7 @@ export function useLineageFilters(
 
   const selectAllSchemas = useCallback(() => {
     isUserChange.current = true;
+    setFocusSchemaState(null);  // Clear focus star when selecting all schemas
     setFilterConfig(prev => ({ ...prev, selectedSchemas: availableSchemas }));
   }, [availableSchemas]);
 
@@ -603,13 +585,15 @@ export function useLineageFilters(
     }
 
     // Find all schemas that have direct connections to the focus schema
+    // Use Map for O(1) neighbor lookups instead of O(n) allNodes.find()
+    const nodeMap = new Map(allNodes.map(n => [n.id, n]));
     const focusNodes = allNodes.filter(n => n.schema === schema);
     const neighborSchemas = new Set<string>([schema]);
 
     for (const node of focusNodes) {
       if (lineageGraph.hasNode(node.id)) {
         lineageGraph.forEachNeighbor(node.id, (neighborId) => {
-          const neighborNode = allNodes.find(n => n.id === neighborId);
+          const neighborNode = nodeMap.get(neighborId);
           if (neighborNode?.schema) {
             neighborSchemas.add(neighborNode.schema);
           }
@@ -639,6 +623,10 @@ export function useLineageFilters(
     setSelectedExternalTypes,
     setExcludePatterns,
     setHideIsolated,
+    toggleSchema,
+    toggleObjectType,
+    toggleDataModelType,
+    toggleExternalType,
     selectAllSchemas,
     selectNoSchemas,
     selectAllTypes,
