@@ -43,7 +43,7 @@ This tool goes deeper — inside your warehouse. Visualize how tables, views, an
 
 | Step | Action |
 |------|--------|
-| **1** | Admin enables workloads + uploads [package](release/) ([details](docs/QUICKSTART.md#1-admin-setup)) |
+| **1** | Admin enables workloads + deploys your own package ([details](docs/QUICKSTART.md#1-admin-setup)) |
 | **2** | Create **+ New → Data Lineage** item, click **Refresh** |
 | **3** | Explore the demo graph. [Connect your warehouse](setup/) when ready. |
 
@@ -70,7 +70,6 @@ setup/                  # Database schema, parser notebook, pipeline template
 src/Workload/           # React frontend (Fabric Extensibility SDK)
 docs/                   # User documentation
 scripts/                # Build and run scripts
-release/                # Deployable package (.nupkg)
 ```
 
 ---

@@ -12,29 +12,12 @@ Your Fabric tenant admin must complete these steps:
    - "Users can see and work with additional workloads not validated by Microsoft"
    [Documentation](https://learn.microsoft.com/en-us/fabric/admin/tenant-settings-index#additional-workloads)
 
-2. **Grant tenant-wide admin consent** ([details](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/grant-admin-consent))
-
-   For demo/testing, the hosted app can be used.*
-
-   | | |
-   |---|---|
-   | **App** | Data Lineage Workload |
-   | **Publisher** | Christian Wagner ([GitHub](https://github.com/ChrisDevRepo)) |
-   | **Permissions requested** | `User.Read` (sign in and read user profile) |
-   | **App ID** | `bdfe868d-343c-4513-b65e-90ef18ed501c` |
-
-   **Consent URL** (Global Admin):
-   ```
-   https://login.microsoftonline.com/common/adminconsent?client_id=bdfe868d-343c-4513-b65e-90ef18ed501c
-   ```
-
-   > How Fabric workloads handle data: [Architecture](https://learn.microsoft.com/en-us/fabric/extensibility-toolkit/architecture)
-
-3. **Upload the workload package**
-   Admin Portal → Workloads → Upload workload
-   Download: [`release/Org.DataLineage.1.4.0.nupkg`](../release/Org.DataLineage.1.4.0.nupkg)
-
-   > **v1.4.0** - Package included in repo for easy demo setup
+2. **Build and deploy your own workload package**
+   Clone this repo, build the package, and upload it to the Fabric Admin Portal.
+   Follow Microsoft's guides for registering your own Entra ID application and deploying the workload:
+   - [Register Entra ID application](https://learn.microsoft.com/en-us/fabric/workload-development-kit/authentication-tutorial)
+   - [Deploy workload to Azure](https://learn.microsoft.com/en-us/fabric/workload-development-kit/deploy-to-azure)
+   - [Upload workload package](https://learn.microsoft.com/en-us/fabric/admin/tenant-settings-index#additional-workloads)
 
 ### User Setup (in Fabric)
 
@@ -64,7 +47,3 @@ For production or internal use, clone this repo and deploy to your own Azure env
 2. Follow Microsoft docs to set up your own Entra app and Azure Static Web App:
    - [Register Entra ID application](https://learn.microsoft.com/en-us/fabric/workload-development-kit/authentication-tutorial)
    - [Host workload in Azure](https://learn.microsoft.com/en-us/fabric/workload-development-kit/deploy-to-azure)
-
----
-
-> *The hosted demo (chwagner.eu) is for evaluation only — no availability guarantee. For production use, deploy your own instance.

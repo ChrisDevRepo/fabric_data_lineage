@@ -18,7 +18,7 @@ pwsh ./Run/StartDevServer.ps1
 pwsh ./Build/BuildManifestPackage.ps1
 ```
 
-Creates `release/Org.DataLineage.x.x.x.nupkg` for upload to Fabric Admin Portal.
+Creates `build/Manifest/Org.DataLineage.x.x.x.nupkg` for upload to Fabric Admin Portal.
 
 ## Prerequisites
 

@@ -550,6 +550,77 @@
             }
         }
 
+        /* VS Code Extension Banner */
+        .vscode-banner-section {
+            padding: 2rem 2rem;
+            background: var(--fabric-background);
+            border-top: 1px solid var(--fabric-border);
+            border-bottom: 1px solid var(--fabric-border);
+        }
+
+        .vscode-banner {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            background: var(--fabric-surface);
+            border: 1px solid var(--fabric-border);
+            border-radius: 10px;
+            padding: 1.5rem 2rem;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .vscode-banner-icon {
+            flex-shrink: 0;
+            width: 48px;
+            height: 48px;
+            background: rgba(0, 120, 212, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--fabric-primary);
+        }
+
+        .vscode-banner-text {
+            flex: 1;
+        }
+
+        .vscode-banner-eyebrow {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--fabric-primary);
+            margin-bottom: 0.35rem;
+        }
+
+        .vscode-banner-desc {
+            color: var(--fabric-text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .vscode-banner-desc code {
+            background: var(--fabric-background);
+            padding: 0.1em 0.4em;
+            border-radius: 4px;
+            font-size: 0.9em;
+            color: var(--fabric-text);
+        }
+
+        .vscode-banner-btn {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 700px) {
+            .vscode-banner {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+
         /* Creator Section */
         .creator-section {
             padding: 4rem 2rem;
@@ -910,7 +981,7 @@
                 <div class="quickstart-card">
                     <div class="card-num">1</div>
                     <h4>Admin Setup</h4>
-                    <p>Enable workloads, grant <a href="https://github.com/ChrisDevRepo/fabric_data_lineage/blob/main/docs/QUICKSTART.md#admin-setup-one-time" target="_blank">admin consent</a>, upload <a href="https://github.com/ChrisDevRepo/fabric_data_lineage/tree/main/release" target="_blank">package</a></p>
+                    <p>Enable workloads and deploy your own package — see <a href="https://github.com/ChrisDevRepo/fabric_data_lineage/blob/main/docs/QUICKSTART.md#admin-setup-one-time" target="_blank">quick start</a> and <a href="https://learn.microsoft.com/en-us/fabric/workload-development-kit/deploy-to-azure" target="_blank">Microsoft deployment guide</a></p>
                 </div>
                 <div class="quickstart-card">
                     <div class="card-num">2</div>
@@ -925,6 +996,22 @@
             </div>
             <div style="text-align: center; margin-top: 2rem;">
                 <a href="https://github.com/ChrisDevRepo/fabric_data_lineage/blob/main/docs/QUICKSTART.md" target="_blank" class="btn btn-primary">Full Quick Start Guide →</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- VS Code Extension Banner -->
+    <section class="vscode-banner-section">
+        <div class="section-content">
+            <div class="vscode-banner">
+                <div class="vscode-banner-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.583 1.5L9.207 9.207 3.96 4.79 2 5.988v12.024l1.96 1.197 5.247-4.418 8.376 7.709L22 20.583V3.417L17.583 1.5zM20 17.29l-6.16-5.29L20 6.71v10.58z" fill="currentColor"/></svg>
+                </div>
+                <div class="vscode-banner-text">
+                    <p class="vscode-banner-eyebrow">Want to explore lineage quickly?</p>
+                    <p class="vscode-banner-desc">Check out the <strong>VS Code extension</strong> — visualize object dependencies and data lineage from <code>.dacpac</code> files or by importing directly from SQL Server, Azure SQL, Fabric DW, and Synapse databases. No Fabric tenant required.</p>
+                </div>
+                <a href="https://marketplace.visualstudio.com/items?itemName=datahelper-chwagner.data-lineage-viz" target="_blank" class="btn btn-primary vscode-banner-btn">View on Marketplace →</a>
             </div>
         </div>
     </section>
