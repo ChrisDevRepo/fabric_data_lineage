@@ -1,3 +1,5 @@
+
+
 # Fabric Data Lineage
 
 > **Visualize object-level dependencies** inside your Fabric Data Warehouse — tables, views, stored procedures, and functions.
@@ -34,6 +36,7 @@ This tool goes deeper — inside your warehouse. Visualize how tables, views, an
 | **Focus** | Focus Schema | Star a schema to show only its direct neighbors. |
 | **Multi-DB** | Multiple warehouses | Switch sources with a dropdown. Track cross-database references. |
 | **Export** | Save as image | Export to PNG or JPEG with optional legend and high resolution. |
+| **Draw.io** | Export to Draw.io | Export lineage graph to `.drawio` format with schema colors and legend. |
 
 ---
 
