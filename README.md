@@ -1,4 +1,4 @@
-> **⚠️ Archived:** This repo is archived. Development now focuses on the successor in VS Code: [Data Lineage Viz | Open Source MS SQL Visualizer for VS Code](https://datalineage.chwagner.eu/).
+> **⚠️ Archived:** Development has moved to the successor, [Data Lineage Viz | Open Source MS SQL Visualizer for VS Code](https://datalineage.chwagner.eu/) — enriched with new features like AI support, and covers the whole Microsoft SQL database family. Developing this as a full Fabric workload no longer made sense, so this repo is archived. For similar Fabric projects, migrating to [Rayfin](https://www.microsoft.com/en-us/microsoft-fabric/features/rayfin) is recommended.
 
 # Fabric Data Lineage
 
@@ -83,12 +83,6 @@ scripts/                # Build and run scripts
 | [Quick Start](docs/QUICKSTART.md) | Try demo mode, admin setup, connect your data |
 | [Setup Guide](setup/README.md) | Deploy database, pipeline, GraphQL endpoint |
 | [Features](docs/FEATURES.md) | Complete feature reference |
-
----
-
-## Closing Note
-
-Development has moved to the successor, [Data Lineage Viz | Open Source MS SQL Visualizer for VS Code](https://datalineage.chwagner.eu/) — enriched with new features like AI support, and covers the whole Microsoft SQL database family. Developing this as a full Fabric workload no longer made sense, so this repo is archived. For similar Fabric projects, migrating to [Rayfin](https://www.microsoft.com/en-us/microsoft-fabric/features/rayfin) is recommended.
 
 ---
 
